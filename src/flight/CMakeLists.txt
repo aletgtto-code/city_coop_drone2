@@ -9,3 +9,10 @@ target_compile_features(subject2_flight PRIVATE cxx_std_17)
 target_compile_options(subject2_flight PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(subject2_flight PRIVATE ignition-gazebo6::ignition-gazebo6
   ignition-plugin1::register ignition-transport11::ignition-transport11)
+
+# A09 摄像头标定场复用 A06 的离线交通时程，独立于双机控制系统。
+add_library(subject2_traffic_fixture SHARED traffic_fixture.cc)
+target_compile_features(subject2_traffic_fixture PRIVATE cxx_std_17)
+target_compile_options(subject2_traffic_fixture PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(subject2_traffic_fixture PRIVATE ignition-gazebo6::ignition-gazebo6
+  ignition-plugin1::register)

@@ -1,0 +1,37 @@
+# 双机机载停靠窗：L/H 各自的 RGB 和深度，TF 与仿真时钟常显。
+Panels:
+  - {Class: rviz_common/Displays, Name: Displays, Help Height: 74}
+  - {Class: rviz_common/Views, Name: Views}
+  - {Class: rviz_common/Time, Name: Time, Experimental: false, SyncMode: 0}
+Visualization Manager:
+  Class: ""
+  Displays:
+    - {Class: rviz_default_plugins/Grid, Name: ENU, Enabled: true, Cell Size: 1, Plane Cell Count: 44, Color: '120; 132; 144', Offset: {X: 46, Y: 24, Z: 0}}
+    - {Class: rviz_default_plugins/TF, Name: A09 optical TF, Enabled: true, Show Arrows: true, Show Axes: true, Show Names: true, Marker Scale: 0.55}
+    - {Class: rviz_default_plugins/Image, Name: L RGB, Enabled: true, Topic: {Value: /a09/L/rgb, Depth: 2, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/Image, Name: L Depth, Enabled: true, Normalize Range: true, Topic: {Value: /a09/L/depth_preview, Depth: 2, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/Image, Name: H RGB, Enabled: true, Topic: {Value: /a09/H/rgb, Depth: 2, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/Image, Name: H Depth, Enabled: true, Normalize Range: true, Topic: {Value: /a09/H/depth_preview, Depth: 2, Reliability Policy: Best Effort}}
+  Enabled: true
+  Global Options: {Background Color: '27; 35; 43', Fixed Frame: world, Frame Rate: 30}
+  Name: root
+  Tools: [{Class: rviz_default_plugins/Interact}, {Class: rviz_default_plugins/MoveCamera}, {Class: rviz_default_plugins/Select}]
+  Transformation: {Current: {Class: rviz_default_plugins/TF}}
+  Value: true
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Distance: 34.0, Focal Point: {X: 43.0, Y: 24.0, Z: 9.0}, Name: Current View, Near Clip Distance: 0.05, Pitch: 0.25, Target Frame: <Fixed Frame>, Value: Orbit (rviz_default_plugins), Yaw: -1.35}
+Window Geometry:
+  Displays: {collapsed: false}
+  Views: {collapsed: false}
+  Time: {collapsed: false}
+  L RGB: {collapsed: false}
+  L Depth: {collapsed: false}
+  H RGB: {collapsed: false}
+  H Depth: {collapsed: false}
+  Hide Left Dock: false
+  Hide Right Dock: false
+  Height: 970
+  Width: 1480
+  X: 30
+  Y: 36
+  QMainWindow State: 000000ff00000000fd0000000300000000000001b30000037efc0200000003fb0000000a004c00200052004700420100000000000001350000002b00fffffffb0000000e004c002000440065007000740068010000013b000001350000002b00fffffffb000000100044006900730070006c0061007900730100000276000001080000002b00ffffff00000001000001b30000037efc0200000003fb0000000a004800200052004700420100000000000001350000002b00fffffffb0000000e0048002000440065007000740068010000013b000001350000002b00fffffffb0000000a005600690065007700730100000276000001080000002b00ffffff00000003000005c800000046fc0200000001fb0000000800540069006d00650100000384000000460000002b00ffffff000002560000037e00000004000000040000000800000008fc00000000

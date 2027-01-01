@@ -4,9 +4,27 @@
 
 ---
 
+## A09 R01 双机机载 RGB-D、相机标定与遮挡
+
+**执行自测通过，待独立验收。**
+
+```bash
+cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a09_launch_all.sh
+```
+
+Gazebo 与 RViz2 一次打开，默认演示 Z1。窗口加载后按 `y` 回车才开始，`q` 或 `Ctrl+C` 退出。RViz2 显示两机的 RGB、深度、TF 和仿真时间，深度着色只用于显示。可追加 `--zone z2`、`--zone z3`、`--zone z4` 或 `--zone z4_far` 单独查看对应区。
+
+- L 前视、H 固定下俯 45°，以同一 Gazebo 物理步配对两台相机的 RGB、原始浮点深度与机体位姿。缺帧单列，机载图不含彩色裁判标记。
+- 四区用例复现断墙背后、悬空板底、移动车辆从楼角进入视野、以及 P1/P2 的相反观测要求。固定云台用于标定，实机镜头畸变和硬件同步延迟需要实物数据。
+- 四区含 Z4 远端补测共 15 组同刻证据。L/H 标定板最大重投影误差分别为 1.36 和 1.23 像素。GUI 与 EGL 各 198 项独立光线检查全部通过，198 组模式对照时间戳相同，记录到的有限首命中深度差为 0.0 m。
+- 两种模式共配对 928 组双机 RGB-D，实测未出现不完整组。四帧主机到达跨度最大约 235 ms，不能作为控制闭环或实机硬件延迟。
+- 变更包括 `config/cameras.yaml`、`rviz/a09_cameras.rviz`、`scripts/a09_*`、共用的 `scripts/a08_launch_all.sh`、`src/flight/{CMakeLists.txt,traffic_fixture.cc}` 与 [A09 方法和复测命令](docs/methods/A09.md)。
+
+---
+
 ## A08 R02 双机入场、动力学与制动标定
 
-**已完成首轮整改并重新自测，待 Reviewer 复审。**
+**独立验收通过，已推送 GitHub `main` 和 `step-A08-R02`。**
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a08_launch_all.sh

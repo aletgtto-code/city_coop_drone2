@@ -1,0 +1,28 @@
+schema_version: '1.0'
+step: A02
+actual_data_file: world/base/road_surface.npz
+format: NumPy compressed archive (.npz)
+coordinate_frame: ENU
+unit: m
+grid_resolution_m: 0.5
+grid_shape_yx:
+- 241
+- 321
+bounds:
+  x_min: 0.0
+  x_max: 160.0
+  y_min: 0.0
+  y_max: 120.0
+arrays:
+  x_vec: float64[321], 东向坐标采样点 (0..160 m, 步长 0.5 m)
+  y_vec: float64[241], 北向坐标采样点 (0..120 m, 步长 0.5 m)
+  z0_m: float32[241, 321], 灾前原始路面高程 (m), 范围 [0.0, 1.6]
+  road_mask: uint8[241, 321], 机动车道掩码 (1=道路, 0=非道路)
+elevation_stats:
+  z0_min_m: 0.0
+  z0_max_m: 1.6
+  road_cells: 24802
+ramp_analytic_definition:
+  primary_road: E_CONN (X in [130, 142], Y in [36, 84])
+  branch_blend: B_ALLEY (X in [112, 130], Y in [55, 65], C2 quintic Hermite blend)
+  formula: z0(x,y) = 1.6 * 0.5 * (1 - cos(2*pi*(y-36)/48)) * smoothstep5((x-112)/18)

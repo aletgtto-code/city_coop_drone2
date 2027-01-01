@@ -1,0 +1,397 @@
+schema_version: '1.0'
+step: A02
+coordinate_frame: ENU
+unit: m
+site_bounds:
+  x_min: 0.0
+  x_max: 160.0
+  y_min: 0.0
+  y_max: 120.0
+road_geometry_summary:
+  main_carriageway_width_m: 12.0
+  branch_carriageway_width_m: 10.0
+  sidewalk_width_each_side_m: 2.0
+  facade_to_facade_main_m: 16.0
+  corridor_half_width_nominal_m: 3.0
+  corridor_half_width_variants_m:
+  - 4.0
+  - 5.0
+roads:
+  S_AVE:
+    name: 南主干道
+    type: main_ew
+    x_min: 10.0
+    x_max: 150.0
+    y_center: 24.0
+    width: 12.0
+    y_min: 18.0
+    y_max: 30.0
+  N_AVE:
+    name: 北主干道
+    type: main_ew
+    x_min: 10.0
+    x_max: 150.0
+    y_center: 96.0
+    width: 12.0
+    y_min: 90.0
+    y_max: 102.0
+  W_CONN:
+    name: 西横向连接路
+    type: conn_ns
+    x_center: 24.0
+    width: 12.0
+    x_min: 18.0
+    x_max: 30.0
+    y_min: 18.0
+    y_max: 102.0
+  C_CONN:
+    name: 中横向连接路
+    type: conn_ns
+    x_center: 80.0
+    width: 12.0
+    x_min: 74.0
+    x_max: 86.0
+    y_min: 18.0
+    y_max: 102.0
+  E_CONN:
+    name: 东横向连接路（含平滑坡道）
+    type: conn_ns_ramp
+    x_center: 136.0
+    width: 12.0
+    x_min: 130.0
+    x_max: 142.0
+    y_min: 18.0
+    y_max: 102.0
+  B_ALLEY:
+    name: 中东横向支路（盲区与动态接入支路）
+    type: branch_ew
+    x_min: 74.0
+    x_max: 142.0
+    y_center: 60.0
+    width: 10.0
+    y_min: 55.0
+    y_max: 65.0
+buildings:
+- id: BLDG_S1
+  label: 南1号综合楼
+  x_min: 16.0
+  x_max: 48.0
+  y_min: 2.0
+  y_max: 15.0
+  height: 20.0
+  color:
+  - 0.68
+  - 0.64
+  - 0.58
+- id: BLDG_S2
+  label: 南2号办公楼
+  x_min: 54.0
+  x_max: 102.0
+  y_min: 2.0
+  y_max: 15.0
+  height: 22.0
+  color:
+  - 0.62
+  - 0.65
+  - 0.68
+- id: BLDG_S3
+  label: 南3号住宅楼
+  x_min: 108.0
+  x_max: 146.0
+  y_min: 2.0
+  y_max: 15.0
+  height: 19.0
+  color:
+  - 0.7
+  - 0.62
+  - 0.56
+- id: BLDG_N1
+  label: 北1号住宅楼
+  x_min: 16.0
+  x_max: 52.0
+  y_min: 105.0
+  y_max: 118.0
+  height: 21.0
+  color:
+  - 0.66
+  - 0.63
+  - 0.6
+- id: BLDG_N2
+  label: 北2号高层楼
+  x_min: 58.0
+  x_max: 104.0
+  y_min: 105.0
+  y_max: 118.0
+  height: 24.0
+  color:
+  - 0.58
+  - 0.62
+  - 0.67
+- id: BLDG_N3
+  label: 北3号商住楼
+  x_min: 110.0
+  x_max: 146.0
+  y_min: 105.0
+  y_max: 118.0
+  height: 22.0
+  color:
+  - 0.69
+  - 0.66
+  - 0.61
+- id: BLDG_W1
+  label: 西1号楼
+  x_min: 2.0
+  x_max: 15.0
+  y_min: 32.0
+  y_max: 58.0
+  height: 20.0
+  color:
+  - 0.65
+  - 0.64
+  - 0.62
+- id: BLDG_W2
+  label: 西2号楼
+  x_min: 2.0
+  x_max: 15.0
+  y_min: 64.0
+  y_max: 88.0
+  height: 22.0
+  color:
+  - 0.6
+  - 0.63
+  - 0.65
+- id: BLDG_E1
+  label: 东1号楼
+  x_min: 145.0
+  x_max: 158.0
+  y_min: 32.0
+  y_max: 58.0
+  height: 21.0
+  color:
+  - 0.64
+  - 0.61
+  - 0.58
+- id: BLDG_E2
+  label: 东2号楼
+  x_min: 145.0
+  x_max: 158.0
+  y_min: 64.0
+  y_max: 88.0
+  height: 23.0
+  color:
+  - 0.61
+  - 0.64
+  - 0.67
+- id: BLDG_IW_S
+  label: 中西南高层楼
+  x_min: 33.0
+  x_max: 71.0
+  y_min: 33.0
+  y_max: 57.0
+  height: 24.0
+  color:
+  - 0.63
+  - 0.6
+  - 0.56
+- id: BLDG_IW_N
+  label: 中西北高层楼
+  x_min: 33.0
+  x_max: 71.0
+  y_min: 63.0
+  y_max: 87.0
+  height: 26.0
+  color:
+  - 0.57
+  - 0.6
+  - 0.64
+- id: BLDG_IE_S
+  label: 中东南街角主楼
+  x_min: 89.0
+  x_max: 127.0
+  y_min: 33.0
+  y_max: 52.0
+  height: 27.0
+  color:
+  - 0.66
+  - 0.61
+  - 0.55
+- id: BLDG_IE_N
+  label: 中东北街角高楼（核心遮挡体）
+  x_min: 89.0
+  x_max: 127.0
+  y_min: 68.0
+  y_max: 87.0
+  height: 28.0
+  color:
+  - 0.55
+  - 0.58
+  - 0.63
+disaster_zones:
+- id: Z1_WALL
+  plan_ref: A04
+  name: 场景一：断墙、倾斜墙体与高大碎石路障区
+  road_id: S_AVE
+  bounds:
+    x_min: 42.0
+    x_max: 72.0
+    y_min: 18.0
+    y_max: 30.0
+  color_hex: '#D9534F'
+  description: 布置可爬升越过的中高残墙与超走廊上限但侧面留路的高残墙，后接安全恢复段 REC_1
+- id: Z2_SLAB
+  plan_ref: A05
+  name: 场景二：倾斜悬空楼板与不规则下穿通道区
+  road_id: W_CONN
+  bounds:
+    x_min: 18.0
+    x_max: 30.0
+    y_min: 42.0
+    y_max: 76.0
+  color_hex: '#F0AD4E'
+  description: 布置顶部受限下方可穿正例、间隙不足反例及双层交叠板测试点
+- id: Z3_TRAFFIC
+  plan_ref: A06
+  name: 场景三：相对完整道路上的移动人员与车辆区
+  road_id: C_CONN
+  bounds:
+    x_min: 74.0
+    x_max: 86.0
+    y_min: 38.0
+    y_max: 82.0
+  color_hex: '#5BC0DE'
+  description: 含人行道横穿、暂停折返、支路驶出与首次观察为空随后进入的同初态动态事件
+- id: Z4_SEQUENCE
+  plan_ref: A07
+  name: 场景四：连续废墟、街角盲区与观测冲突区
+  road_id: N_AVE_and_B_ALLEY
+  bounds:
+    x_min: 44.0
+    x_max: 124.0
+    y_min: 90.0
+    y_max: 102.0
+  secondary_bounds:
+    x_min: 86.0
+    x_max: 126.0
+    y_min: 55.0
+    y_max: 65.0
+  color_hex: '#9B59B6'
+  description: 沿北主干道布置短间隔连续废墟与长空档恢复段，与中东支路街角动态点构成单视点无法同时看清的观测冲突
+wait_zones:
+- id: WAIT_1
+  name: 场景一前等待区
+  bounds:
+    x_min: 32.0
+    x_max: 42.0
+    y_min: 18.0
+    y_max: 30.0
+- id: WAIT_2
+  name: 场景二前等待区
+  bounds:
+    x_min: 18.0
+    x_max: 30.0
+    y_min: 32.0
+    y_max: 42.0
+- id: WAIT_3
+  name: 场景三路口前等待区
+  bounds:
+    x_min: 74.0
+    x_max: 86.0
+    y_min: 30.0
+    y_max: 38.0
+- id: WAIT_4
+  name: 场景四街角前等待区
+  bounds:
+    x_min: 124.0
+    x_max: 134.0
+    y_min: 90.0
+    y_max: 102.0
+recovery_segments:
+- id: REC_1
+  name: 场景一后安全恢复段
+  bounds:
+    x_min: 72.0
+    x_max: 86.0
+    y_min: 18.0
+    y_max: 30.0
+  length_m: 14.0
+- id: REC_2
+  name: 场景二后安全恢复段
+  bounds:
+    x_min: 18.0
+    x_max: 30.0
+    y_min: 76.0
+    y_max: 88.0
+  length_m: 12.0
+- id: REC_4
+  name: 场景四长空档安全恢复段
+  bounds:
+    x_min: 70.0
+    x_max: 90.0
+    y_min: 90.0
+    y_max: 102.0
+  length_m: 20.0
+buffers:
+  start_buffer:
+    id: BUF_START
+    name: 起点缓冲与双机起飞区
+    bounds:
+      x_min: 10.0
+      x_max: 22.0
+      y_min: 18.0
+      y_max: 30.0
+  end_buffer_east:
+    id: BUF_END_E
+    name: 东侧终点缓冲稳定区
+    bounds:
+      x_min: 136.0
+      x_max: 148.0
+      y_min: 18.0
+      y_max: 30.0
+  end_buffer_north:
+    id: BUF_END_N
+    name: 北侧终点缓冲稳定区
+    bounds:
+      x_min: 134.0
+      x_max: 148.0
+      y_min: 90.0
+      y_max: 102.0
+  end_buffer_west:
+    id: BUF_END_W
+    name: 西侧组合路线终点缓冲稳定区
+    bounds:
+      x_min: 18.0
+      x_max: 30.0
+      y_min: 28.0
+      y_max: 38.0
+dual_uav_initial_poses:
+  low_uav_L:
+    x: 14.0
+    y: 24.0
+    z: 2.0
+    yaw_rad: 0.0
+    note: 位于起点缓冲中心，高度严格等于 z0(14,24)+2.0 m
+  high_uav_H:
+    x: 14.0
+    y: 24.0
+    z: 20.0
+    yaw_rad: 0.0
+    note: 位于 H 初始观测带 15~25 m 中值高度，与 L 垂向间距 18 m >> 2 m
+occlusion_conflict_pair:
+  id: CONFLICT_P1_P2
+  occluder_building_id: BLDG_IE_N
+  risk_point_1:
+    name: 中东支路动态盲区风险点 P1
+    x: 104.0
+    y: 60.0
+    z: 1.0
+  risk_point_2:
+    name: 北主干道连续废墟后方风险点 P2
+    x: 108.0
+    y: 96.0
+    z: 1.5
+  h_altitude_band_m:
+  - 15.0
+  - 25.0
+  h_building_clearance_m: 2.0
+  design_intent: 中东北高楼 BLDG_IE_N（高 28 m > H 最高限高 25 m）横亘于 P1 与 P2 之间，确保 H 在合法飞行高度带内任何单一固定机位均无法同时无遮挡直视
+    P1 与 P2

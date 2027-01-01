@@ -1,0 +1,256 @@
+<?xml version="1.0" ?>
+<!--
+================================================================================
+文件名称：world/a02_site_layout.sdf
+所属步骤：A02（确定街区总图、道路高程与路线族）
+功能说明：
+  160 m x 120 m 城市街区总图与灾前道路高程三维布局世界（Ignition Gazebo Fortress 6.18.0）。
+  包含两条平行主干道、三条横向连接路、一条中东支路、东侧平滑坡道（最高 +1.6 m）、
+  14 栋真实尺度城市建筑体块（19–28 m）、四类灾损规划分区标示与双机初始位姿标识。
+  （精细化灾损废墟资产与纹理将在 A03–A07 依次深化加载。）
+================================================================================
+-->
+<sdf version="1.8">
+  <world name="subject2_a02_site">
+    <physics name="default_physics" type="dart">
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>100</real_time_update_rate>
+    </physics>
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <scene>
+      <ambient>0.48 0.48 0.50 1.0</ambient>
+      <background>0.68 0.78 0.88 1.0</background>
+      <shadows>true</shadows>
+    </scene>
+    <light type="directional" name="sun_a02">
+      <cast_shadows>true</cast_shadows>
+      <pose>80 60 120 0 0 0</pose>
+      <diffuse>0.92 0.90 0.85 1</diffuse>
+      <specular>0.25 0.25 0.25 1</specular>
+      <direction>-0.38 0.28 -0.88</direction>
+    </light>
+
+    <!-- 基底城市地块与人行道铺装（180m x 140m） -->
+    <model name="city_base_ground">
+      <static>true</static>
+      <link name="base_link">
+        <collision name="col"><pose>80 60 -0.05 0 0 0</pose><geometry><box><size>180 140 0.1</size></box></geometry></collision>
+        <visual name="vis"><pose>80 60 -0.05 0 0 0</pose><geometry><box><size>180 140 0.1</size></box></geometry>
+          <material><ambient>0.52 0.53 0.51 1</ambient><diffuse>0.62 0.63 0.60 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="asphalt_roads_flat"><static>true</static><link name="roads_link">
+      <collision name="col_road_s_ave"><pose>80.00 24.00 0.01 0 0 0</pose><geometry><box><size>140.00 12.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_s_ave"><pose>80.00 24.00 0.01 0 0 0</pose><geometry><box><size>140.00 12.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_n_ave"><pose>80.00 96.00 0.01 0 0 0</pose><geometry><box><size>140.00 12.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_n_ave"><pose>80.00 96.00 0.01 0 0 0</pose><geometry><box><size>140.00 12.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_w_conn"><pose>24.00 60.00 0.01 0 0 0</pose><geometry><box><size>12.00 84.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_w_conn"><pose>24.00 60.00 0.01 0 0 0</pose><geometry><box><size>12.00 84.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_c_conn"><pose>80.00 60.00 0.01 0 0 0</pose><geometry><box><size>12.00 84.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_c_conn"><pose>80.00 60.00 0.01 0 0 0</pose><geometry><box><size>12.00 84.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_b_alley_flat"><pose>93.00 60.00 0.01 0 0 0</pose><geometry><box><size>38.00 10.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_b_alley_flat"><pose>93.00 60.00 0.01 0 0 0</pose><geometry><box><size>38.00 10.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_e_conn_south"><pose>136.00 27.00 0.01 0 0 0</pose><geometry><box><size>12.00 18.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_e_conn_south"><pose>136.00 27.00 0.01 0 0 0</pose><geometry><box><size>12.00 18.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <collision name="col_road_e_conn_north"><pose>136.00 93.00 0.01 0 0 0</pose><geometry><box><size>12.00 18.00 0.02</size></box></geometry></collision>
+      <visual name="vis_road_e_conn_north"><pose>136.00 93.00 0.01 0 0 0</pose><geometry><box><size>12.00 18.00 0.02</size></box></geometry><material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.23 0.24 0.26 1</diffuse></material></visual>
+      <visual name="lane_s"><pose>80.0 24.0 0.025 0 0 0</pose><geometry><box><size>136.0 0.22 0.01</size></box></geometry><material><ambient>0.85 0.72 0.15 1</ambient><diffuse>0.95 0.80 0.18 1</diffuse></material></visual>
+      <visual name="lane_n"><pose>80.0 96.0 0.025 0 0 0</pose><geometry><box><size>136.0 0.22 0.01</size></box></geometry><material><ambient>0.85 0.72 0.15 1</ambient><diffuse>0.95 0.80 0.18 1</diffuse></material></visual>
+    </link></model>
+    <model name="east_connector_smooth_ramp"><static>true</static><link name="ramp_link">
+      <collision name="ramp_c_0"><pose>136.0 37.000 -0.066 0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_0"><pose>136.0 37.000 -0.066 0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="ramp_c_1"><pose>136.0 39.000 -0.013 0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_1"><pose>136.0 39.000 -0.013 0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="ramp_c_2"><pose>136.0 41.000 0.091 0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_2"><pose>136.0 41.000 0.091 0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_2"><pose>136.0 41.000 0.005 0 0 0</pose><geometry><box><size>11.6 2.000 0.050</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_3"><pose>136.0 43.000 0.237 0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_3"><pose>136.0 43.000 0.237 0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_3"><pose>136.0 43.000 0.079 0 0 0</pose><geometry><box><size>11.6 2.000 0.157</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_4"><pose>136.0 45.000 0.416 0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_4"><pose>136.0 45.000 0.416 0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_4"><pose>136.0 45.000 0.168 0 0 0</pose><geometry><box><size>11.6 2.000 0.336</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_5"><pose>136.0 47.000 0.616 0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_5"><pose>136.0 47.000 0.616 0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_5"><pose>136.0 47.000 0.268 0 0 0</pose><geometry><box><size>11.6 2.000 0.536</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_6"><pose>136.0 49.000 0.824 0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_6"><pose>136.0 49.000 0.824 0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_6"><pose>136.0 49.000 0.372 0 0 0</pose><geometry><box><size>11.6 2.000 0.744</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_7"><pose>136.0 51.000 1.024 0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_7"><pose>136.0 51.000 1.024 0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_7"><pose>136.0 51.000 0.472 0 0 0</pose><geometry><box><size>11.6 2.000 0.944</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_8"><pose>136.0 53.000 1.203 0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_8"><pose>136.0 53.000 1.203 0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_8"><pose>136.0 53.000 0.561 0 0 0</pose><geometry><box><size>11.6 2.000 1.123</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_9"><pose>136.0 55.000 1.349 0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_9"><pose>136.0 55.000 1.349 0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_9"><pose>136.0 55.000 0.635 0 0 0</pose><geometry><box><size>11.6 2.000 1.269</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_10"><pose>136.0 57.000 1.453 0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_10"><pose>136.0 57.000 1.453 0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_10"><pose>136.0 57.000 0.686 0 0 0</pose><geometry><box><size>11.6 2.000 1.373</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_11"><pose>136.0 59.000 1.506 0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_11"><pose>136.0 59.000 1.506 0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_11"><pose>136.0 59.000 0.713 0 0 0</pose><geometry><box><size>11.6 2.000 1.426</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_12"><pose>136.0 61.000 1.506 -0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_12"><pose>136.0 61.000 1.506 -0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_12"><pose>136.0 61.000 0.713 0 0 0</pose><geometry><box><size>11.6 2.000 1.426</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_13"><pose>136.0 63.000 1.453 -0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_13"><pose>136.0 63.000 1.453 -0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_13"><pose>136.0 63.000 0.686 0 0 0</pose><geometry><box><size>11.6 2.000 1.373</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_14"><pose>136.0 65.000 1.349 -0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_14"><pose>136.0 65.000 1.349 -0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_14"><pose>136.0 65.000 0.635 0 0 0</pose><geometry><box><size>11.6 2.000 1.269</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_15"><pose>136.0 67.000 1.203 -0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_15"><pose>136.0 67.000 1.203 -0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_15"><pose>136.0 67.000 0.561 0 0 0</pose><geometry><box><size>11.6 2.000 1.123</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_16"><pose>136.0 69.000 1.024 -0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_16"><pose>136.0 69.000 1.024 -0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_16"><pose>136.0 69.000 0.472 0 0 0</pose><geometry><box><size>11.6 2.000 0.944</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_17"><pose>136.0 71.000 0.824 -0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_17"><pose>136.0 71.000 0.824 -0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_17"><pose>136.0 71.000 0.372 0 0 0</pose><geometry><box><size>11.6 2.000 0.744</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_18"><pose>136.0 73.000 0.616 -0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_18"><pose>136.0 73.000 0.616 -0.10316 0 0</pose><geometry><box><size>12.0 2.061 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_18"><pose>136.0 73.000 0.268 0 0 0</pose><geometry><box><size>11.6 2.000 0.536</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_19"><pose>136.0 75.000 0.416 -0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_19"><pose>136.0 75.000 0.416 -0.09617 0 0</pose><geometry><box><size>12.0 2.059 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_19"><pose>136.0 75.000 0.168 0 0 0</pose><geometry><box><size>11.6 2.000 0.336</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_20"><pose>136.0 77.000 0.237 -0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_20"><pose>136.0 77.000 0.237 -0.08265 0 0</pose><geometry><box><size>12.0 2.057 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_20"><pose>136.0 77.000 0.079 0 0 0</pose><geometry><box><size>11.6 2.000 0.157</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_21"><pose>136.0 79.000 0.091 -0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_21"><pose>136.0 79.000 0.091 -0.06348 0 0</pose><geometry><box><size>12.0 2.054 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <visual name="ramp_pier_21"><pose>136.0 79.000 0.005 0 0 0</pose><geometry><box><size>11.6 2.000 0.050</size></box></geometry><material><ambient>0.46 0.47 0.48 1</ambient><diffuse>0.55 0.56 0.57 1</diffuse></material></visual>
+      <collision name="ramp_c_22"><pose>136.0 81.000 -0.013 -0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_22"><pose>136.0 81.000 -0.013 -0.03994 0 0</pose><geometry><box><size>12.0 2.052 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="ramp_c_23"><pose>136.0 83.000 -0.066 -0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry></collision>
+      <visual name="ramp_v_23"><pose>136.0 83.000 -0.066 -0.01363 0 0</pose><geometry><box><size>12.0 2.050 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_0"><pose>113.000 60.0 -0.071 0 -0.00923 0</pose><geometry><box><size>2.050 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_0"><pose>113.000 60.0 -0.071 0 -0.00923 0</pose><geometry><box><size>2.050 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_1"><pose>115.000 60.0 -0.010 0 -0.05186 0</pose><geometry><box><size>2.053 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_1"><pose>115.000 60.0 -0.010 0 -0.05186 0</pose><geometry><box><size>2.053 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_2"><pose>117.000 60.0 0.149 0 -0.10637 0</pose><geometry><box><size>2.061 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_2"><pose>117.000 60.0 0.149 0 -0.10637 0</pose><geometry><box><size>2.061 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_3"><pose>119.000 60.0 0.405 0 -0.14835 0</pose><geometry><box><size>2.072 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_3"><pose>119.000 60.0 0.405 0 -0.14835 0</pose><geometry><box><size>2.072 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_4"><pose>121.000 60.0 0.720 0 -0.16382 0</pose><geometry><box><size>2.077 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_4"><pose>121.000 60.0 0.720 0 -0.16382 0</pose><geometry><box><size>2.077 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_5"><pose>123.000 60.0 1.035 0 -0.14835 0</pose><geometry><box><size>2.072 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_5"><pose>123.000 60.0 1.035 0 -0.14835 0</pose><geometry><box><size>2.072 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_6"><pose>125.000 60.0 1.291 0 -0.10637 0</pose><geometry><box><size>2.061 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_6"><pose>125.000 60.0 1.291 0 -0.10637 0</pose><geometry><box><size>2.061 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_7"><pose>127.000 60.0 1.450 0 -0.05186 0</pose><geometry><box><size>2.053 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_7"><pose>127.000 60.0 1.450 0 -0.05186 0</pose><geometry><box><size>2.053 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+      <collision name="br_c_8"><pose>129.000 60.0 1.511 0 -0.00923 0</pose><geometry><box><size>2.050 10.0 0.16</size></box></geometry></collision>
+      <visual name="br_v_8"><pose>129.000 60.0 1.511 0 -0.00923 0</pose><geometry><box><size>2.050 10.0 0.16</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_S1"><static>true</static><link name="body">
+      <collision name="col"><pose>32.00 8.50 10.00 0 0 0</pose><geometry><box><size>32.00 13.00 20.00</size></box></geometry></collision>
+      <visual name="main"><pose>32.00 8.50 10.00 0 0 0</pose><geometry><box><size>32.00 13.00 20.00</size></box></geometry><material><ambient>0.51 0.48 0.43 1</ambient><diffuse>0.68 0.64 0.58 1</diffuse></material></visual>
+      <visual name="plinth"><pose>32.00 8.50 1.80 0 0 0</pose><geometry><box><size>32.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>32.00 8.50 20.35 0 0 0</pose><geometry><box><size>32.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>32.00 8.50 21.35 0 0 0</pose><geometry><box><size>10.24 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_S2"><static>true</static><link name="body">
+      <collision name="col"><pose>78.00 8.50 11.00 0 0 0</pose><geometry><box><size>48.00 13.00 22.00</size></box></geometry></collision>
+      <visual name="main"><pose>78.00 8.50 11.00 0 0 0</pose><geometry><box><size>48.00 13.00 22.00</size></box></geometry><material><ambient>0.46 0.49 0.51 1</ambient><diffuse>0.62 0.65 0.68 1</diffuse></material></visual>
+      <visual name="plinth"><pose>78.00 8.50 1.80 0 0 0</pose><geometry><box><size>48.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>78.00 8.50 22.35 0 0 0</pose><geometry><box><size>48.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>78.00 8.50 23.35 0 0 0</pose><geometry><box><size>15.36 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_S3"><static>true</static><link name="body">
+      <collision name="col"><pose>127.00 8.50 9.50 0 0 0</pose><geometry><box><size>38.00 13.00 19.00</size></box></geometry></collision>
+      <visual name="main"><pose>127.00 8.50 9.50 0 0 0</pose><geometry><box><size>38.00 13.00 19.00</size></box></geometry><material><ambient>0.52 0.46 0.42 1</ambient><diffuse>0.70 0.62 0.56 1</diffuse></material></visual>
+      <visual name="plinth"><pose>127.00 8.50 1.80 0 0 0</pose><geometry><box><size>38.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>127.00 8.50 19.35 0 0 0</pose><geometry><box><size>38.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>127.00 8.50 20.35 0 0 0</pose><geometry><box><size>12.16 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_N1"><static>true</static><link name="body">
+      <collision name="col"><pose>34.00 111.50 10.50 0 0 0</pose><geometry><box><size>36.00 13.00 21.00</size></box></geometry></collision>
+      <visual name="main"><pose>34.00 111.50 10.50 0 0 0</pose><geometry><box><size>36.00 13.00 21.00</size></box></geometry><material><ambient>0.49 0.47 0.45 1</ambient><diffuse>0.66 0.63 0.60 1</diffuse></material></visual>
+      <visual name="plinth"><pose>34.00 111.50 1.80 0 0 0</pose><geometry><box><size>36.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>34.00 111.50 21.35 0 0 0</pose><geometry><box><size>36.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>34.00 111.50 22.35 0 0 0</pose><geometry><box><size>11.52 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_N2"><static>true</static><link name="body">
+      <collision name="col"><pose>81.00 111.50 12.00 0 0 0</pose><geometry><box><size>46.00 13.00 24.00</size></box></geometry></collision>
+      <visual name="main"><pose>81.00 111.50 12.00 0 0 0</pose><geometry><box><size>46.00 13.00 24.00</size></box></geometry><material><ambient>0.43 0.46 0.50 1</ambient><diffuse>0.58 0.62 0.67 1</diffuse></material></visual>
+      <visual name="plinth"><pose>81.00 111.50 1.80 0 0 0</pose><geometry><box><size>46.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>81.00 111.50 24.35 0 0 0</pose><geometry><box><size>46.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>81.00 111.50 25.35 0 0 0</pose><geometry><box><size>14.72 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_N3"><static>true</static><link name="body">
+      <collision name="col"><pose>128.00 111.50 11.00 0 0 0</pose><geometry><box><size>36.00 13.00 22.00</size></box></geometry></collision>
+      <visual name="main"><pose>128.00 111.50 11.00 0 0 0</pose><geometry><box><size>36.00 13.00 22.00</size></box></geometry><material><ambient>0.52 0.49 0.46 1</ambient><diffuse>0.69 0.66 0.61 1</diffuse></material></visual>
+      <visual name="plinth"><pose>128.00 111.50 1.80 0 0 0</pose><geometry><box><size>36.30 13.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>128.00 111.50 22.35 0 0 0</pose><geometry><box><size>36.20 13.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>128.00 111.50 23.35 0 0 0</pose><geometry><box><size>11.52 4.16 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_W1"><static>true</static><link name="body">
+      <collision name="col"><pose>8.50 45.00 10.00 0 0 0</pose><geometry><box><size>13.00 26.00 20.00</size></box></geometry></collision>
+      <visual name="main"><pose>8.50 45.00 10.00 0 0 0</pose><geometry><box><size>13.00 26.00 20.00</size></box></geometry><material><ambient>0.49 0.48 0.46 1</ambient><diffuse>0.65 0.64 0.62 1</diffuse></material></visual>
+      <visual name="plinth"><pose>8.50 45.00 1.80 0 0 0</pose><geometry><box><size>13.30 26.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>8.50 45.00 20.35 0 0 0</pose><geometry><box><size>13.20 26.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>8.50 45.00 21.35 0 0 0</pose><geometry><box><size>4.16 8.32 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_W2"><static>true</static><link name="body">
+      <collision name="col"><pose>8.50 76.00 11.00 0 0 0</pose><geometry><box><size>13.00 24.00 22.00</size></box></geometry></collision>
+      <visual name="main"><pose>8.50 76.00 11.00 0 0 0</pose><geometry><box><size>13.00 24.00 22.00</size></box></geometry><material><ambient>0.45 0.47 0.49 1</ambient><diffuse>0.60 0.63 0.65 1</diffuse></material></visual>
+      <visual name="plinth"><pose>8.50 76.00 1.80 0 0 0</pose><geometry><box><size>13.30 24.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>8.50 76.00 22.35 0 0 0</pose><geometry><box><size>13.20 24.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>8.50 76.00 23.35 0 0 0</pose><geometry><box><size>4.16 7.68 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_E1"><static>true</static><link name="body">
+      <collision name="col"><pose>151.50 45.00 10.50 0 0 0</pose><geometry><box><size>13.00 26.00 21.00</size></box></geometry></collision>
+      <visual name="main"><pose>151.50 45.00 10.50 0 0 0</pose><geometry><box><size>13.00 26.00 21.00</size></box></geometry><material><ambient>0.48 0.46 0.43 1</ambient><diffuse>0.64 0.61 0.58 1</diffuse></material></visual>
+      <visual name="plinth"><pose>151.50 45.00 1.80 0 0 0</pose><geometry><box><size>13.30 26.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>151.50 45.00 21.35 0 0 0</pose><geometry><box><size>13.20 26.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>151.50 45.00 22.35 0 0 0</pose><geometry><box><size>4.16 8.32 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_E2"><static>true</static><link name="body">
+      <collision name="col"><pose>151.50 76.00 11.50 0 0 0</pose><geometry><box><size>13.00 24.00 23.00</size></box></geometry></collision>
+      <visual name="main"><pose>151.50 76.00 11.50 0 0 0</pose><geometry><box><size>13.00 24.00 23.00</size></box></geometry><material><ambient>0.46 0.48 0.50 1</ambient><diffuse>0.61 0.64 0.67 1</diffuse></material></visual>
+      <visual name="plinth"><pose>151.50 76.00 1.80 0 0 0</pose><geometry><box><size>13.30 24.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>151.50 76.00 23.35 0 0 0</pose><geometry><box><size>13.20 24.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>151.50 76.00 24.35 0 0 0</pose><geometry><box><size>4.16 7.68 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_IW_S"><static>true</static><link name="body">
+      <collision name="col"><pose>52.00 45.00 12.00 0 0 0</pose><geometry><box><size>38.00 24.00 24.00</size></box></geometry></collision>
+      <visual name="main"><pose>52.00 45.00 12.00 0 0 0</pose><geometry><box><size>38.00 24.00 24.00</size></box></geometry><material><ambient>0.47 0.45 0.42 1</ambient><diffuse>0.63 0.60 0.56 1</diffuse></material></visual>
+      <visual name="plinth"><pose>52.00 45.00 1.80 0 0 0</pose><geometry><box><size>38.30 24.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>52.00 45.00 24.35 0 0 0</pose><geometry><box><size>38.20 24.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>52.00 45.00 25.35 0 0 0</pose><geometry><box><size>12.16 7.68 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_IW_N"><static>true</static><link name="body">
+      <collision name="col"><pose>52.00 75.00 13.00 0 0 0</pose><geometry><box><size>38.00 24.00 26.00</size></box></geometry></collision>
+      <visual name="main"><pose>52.00 75.00 13.00 0 0 0</pose><geometry><box><size>38.00 24.00 26.00</size></box></geometry><material><ambient>0.43 0.45 0.48 1</ambient><diffuse>0.57 0.60 0.64 1</diffuse></material></visual>
+      <visual name="plinth"><pose>52.00 75.00 1.80 0 0 0</pose><geometry><box><size>38.30 24.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>52.00 75.00 26.35 0 0 0</pose><geometry><box><size>38.20 24.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>52.00 75.00 27.35 0 0 0</pose><geometry><box><size>12.16 7.68 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_IE_S"><static>true</static><link name="body">
+      <collision name="col"><pose>108.00 42.50 13.50 0 0 0</pose><geometry><box><size>38.00 19.00 27.00</size></box></geometry></collision>
+      <visual name="main"><pose>108.00 42.50 13.50 0 0 0</pose><geometry><box><size>38.00 19.00 27.00</size></box></geometry><material><ambient>0.49 0.46 0.41 1</ambient><diffuse>0.66 0.61 0.55 1</diffuse></material></visual>
+      <visual name="plinth"><pose>108.00 42.50 1.80 0 0 0</pose><geometry><box><size>38.30 19.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>108.00 42.50 27.35 0 0 0</pose><geometry><box><size>38.20 19.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>108.00 42.50 28.35 0 0 0</pose><geometry><box><size>12.16 6.08 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="BLDG_IE_N"><static>true</static><link name="body">
+      <collision name="col"><pose>108.00 77.50 14.00 0 0 0</pose><geometry><box><size>38.00 19.00 28.00</size></box></geometry></collision>
+      <visual name="main"><pose>108.00 77.50 14.00 0 0 0</pose><geometry><box><size>38.00 19.00 28.00</size></box></geometry><material><ambient>0.41 0.43 0.47 1</ambient><diffuse>0.55 0.58 0.63 1</diffuse></material></visual>
+      <visual name="plinth"><pose>108.00 77.50 1.80 0 0 0</pose><geometry><box><size>38.30 19.30 3.60</size></box></geometry><material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>
+      <visual name="roof_cap"><pose>108.00 77.50 28.35 0 0 0</pose><geometry><box><size>38.20 19.20 0.70</size></box></geometry><material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>
+      <visual name="roof_mech"><pose>108.00 77.50 29.35 0 0 0</pose><geometry><box><size>12.16 6.08 1.30</size></box></geometry><material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>
+    </link></model>
+    <model name="a02_zone_markers"><static>true</static><link name="markers_link">
+      <visual name="zone_Z1_WALL"><pose>57.00 24.00 0.035 0 0 0</pose><geometry><box><size>30.00 12.00 0.015</size></box></geometry><material><ambient>0.85 0.28 0.25 0.42</ambient><diffuse>0.85 0.28 0.25 0.42</diffuse></material></visual>
+      <visual name="zone_Z2_SLAB"><pose>24.00 59.00 0.035 0 0 0</pose><geometry><box><size>12.00 34.00 0.015</size></box></geometry><material><ambient>0.94 0.65 0.20 0.42</ambient><diffuse>0.94 0.65 0.20 0.42</diffuse></material></visual>
+      <visual name="zone_Z3_TRAFFIC"><pose>80.00 60.00 0.035 0 0 0</pose><geometry><box><size>12.00 44.00 0.015</size></box></geometry><material><ambient>0.25 0.72 0.88 0.42</ambient><diffuse>0.25 0.72 0.88 0.42</diffuse></material></visual>
+      <visual name="zone_Z4_SEQUENCE"><pose>84.00 96.00 0.035 0 0 0</pose><geometry><box><size>80.00 12.00 0.015</size></box></geometry><material><ambient>0.62 0.32 0.78 0.42</ambient><diffuse>0.62 0.32 0.78 0.42</diffuse></material></visual>
+    </link></model>
+  </world>
+</sdf>

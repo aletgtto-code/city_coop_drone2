@@ -1,0 +1,428 @@
+schema_version: '1.0'
+step: A02
+coordinate_frame: ENU
+reference_altitude_offset_m: 2.0
+corner_fillet_radius_suggestion_m: 6.0
+dev_routes:
+- id: L1_straight_01
+  family: L1
+  name: L1 直线基准路线（南主干道东行，穿 Z1 与 REC_1）
+  split: dev
+  seed: 1001
+  waypoints_xy:
+  - - 14.0
+    - 24.0
+  - - 142.0
+    - 24.0
+  zones_covered:
+  - Z1_WALL
+  - WAIT_1
+  - REC_1
+  has_ramp: false
+  length_3d_m: 128.0
+  signature: a67f6be4b6e54b4e
+  start_z_ref_m: 2.0
+  end_z_ref_m: 2.0
+- id: L2_right_angle_01
+  family: L2
+  name: L2 直角弯路线（南主干道转中连接路北行，穿 Z1 与 Z3）
+  split: dev
+  seed: 2001
+  waypoints_xy:
+  - - 14.0
+    - 24.0
+  - - 80.0
+    - 24.0
+  - - 80.0
+    - 96.0
+  zones_covered:
+  - Z1_WALL
+  - REC_1
+  - WAIT_3
+  - Z3_TRAFFIC
+  has_ramp: false
+  length_3d_m: 138.0
+  signature: 4a219ce26d871e27
+  start_z_ref_m: 2.0
+  end_z_ref_m: 2.0
+- id: L3_s_curve_01
+  family: L3
+  name: L3 S弯路线（西连接路->北主干道->中连接路->支路->东坡道）
+  split: dev
+  seed: 3001
+  waypoints_xy:
+  - - 14.0
+    - 24.0
+  - - 24.0
+    - 24.0
+  - - 24.0
+    - 96.0
+  - - 80.0
+    - 96.0
+  - - 80.0
+    - 60.0
+  - - 136.0
+    - 60.0
+  - - 136.0
+    - 96.0
+  zones_covered:
+  - WAIT_2
+  - Z2_SLAB
+  - REC_2
+  - Z4_SEQUENCE
+  - Z3_TRAFFIC
+  has_ramp: true
+  length_3d_m: 266.166
+  signature: 1b92fd4e0de17ac5
+  start_z_ref_m: 2.0
+  end_z_ref_m: 2.0
+- id: L4_u_turn_01
+  family: L4
+  name: L4 平行街区 U 弯回头路线（南主干道->东坡道->北主干道西行）
+  split: dev
+  seed: 4001
+  waypoints_xy:
+  - - 14.0
+    - 24.0
+  - - 136.0
+    - 24.0
+  - - 136.0
+    - 96.0
+  - - 24.0
+    - 96.0
+  zones_covered:
+  - Z1_WALL
+  - WAIT_4
+  - Z4_SEQUENCE
+  - REC_4
+  has_ramp: true
+  length_3d_m: 306.131
+  signature: effb453e42fca10a
+  start_z_ref_m: 2.0
+  end_z_ref_m: 2.0
+- id: L5_urban_combo_01
+  family: L5
+  name: L5 全街区无自交组合路线（覆盖四类灾损区、坡道、支路盲区与恢复段）
+  split: dev
+  seed: 5001
+  waypoints_xy:
+  - - 14.0
+    - 24.0
+  - - 80.0
+    - 24.0
+  - - 80.0
+    - 60.0
+  - - 136.0
+    - 60.0
+  - - 136.0
+    - 96.0
+  - - 24.0
+    - 96.0
+  - - 24.0
+    - 32.0
+  zones_covered:
+  - Z1_WALL
+  - REC_1
+  - WAIT_3
+  - Z3_TRAFFIC
+  - Z4_SEQUENCE
+  - REC_4
+  - Z2_SLAB
+  has_ramp: true
+  length_3d_m: 370.166
+  signature: 8ce3d4214776fb25
+  start_z_ref_m: 2.0
+  end_z_ref_m: 2.0
+l6_unseen_generator:
+  description: L6 随机未见测试路线生成器规则与隔离测试种子池（严禁参与训练与开发调参）
+  seed_range_reserved_for_test_unseen:
+  - 6001
+  - 6999
+  dev_seed_range:
+  - 1001
+  - 5999
+  hop_count_range:
+  - 3
+  - 5
+  simple_path_no_self_intersection: true
+  generated_preview_count: 12
+  routes:
+  - id: L6_unseen_6001
+    family: L6
+    split: test_unseen
+    seed: 6001
+    node_sequence:
+    - NW
+    - SW
+    - SC
+    - MC
+    - NC
+    - NE
+    waypoints_xy:
+    - - 24.0
+      - 88.0
+    - - 24.0
+      - 24.0
+    - - 80.0
+      - 24.0
+    - - 80.0
+      - 60.0
+    - - 80.0
+      - 96.0
+    - - 130.0
+      - 96.0
+    length_3d_m: 242.0
+    signature: d2c0497aea4e2054
+  - id: L6_unseen_6002
+    family: L6
+    split: test_unseen
+    seed: 6002
+    node_sequence:
+    - SE
+    - SC
+    - MC
+    - ME
+    waypoints_xy:
+    - - 132.0
+      - 24.0
+    - - 80.0
+      - 24.0
+    - - 80.0
+      - 60.0
+    - - 128.0
+      - 60.0
+    length_3d_m: 136.101
+    signature: '4353970946330428'
+  - id: L6_unseen_6003
+    family: L6
+    split: test_unseen
+    seed: 6003
+    node_sequence:
+    - ME
+    - MC
+    - NC
+    - NW
+    - SW
+    waypoints_xy:
+    - - 128.0
+      - 60.0
+    - - 80.0
+      - 60.0
+    - - 80.0
+      - 96.0
+    - - 24.0
+      - 96.0
+    - - 24.0
+      - 34.0
+    length_3d_m: 202.101
+    signature: 85defb697d118c12
+  - id: L6_unseen_6004
+    family: L6
+    split: test_unseen
+    seed: 6004
+    node_sequence:
+    - ME
+    - NE
+    - NC
+    - MC
+    - SC
+    waypoints_xy:
+    - - 136.0
+      - 64.0
+    - - 136.0
+      - 96.0
+    - - 80.0
+      - 96.0
+    - - 80.0
+      - 60.0
+    - - 80.0
+      - 28.0
+    length_3d_m: 156.064
+    signature: 0510293402719fef
+  - id: L6_unseen_6005
+    family: L6
+    split: test_unseen
+    seed: 6005
+    node_sequence:
+    - MC
+    - NC
+    - NE
+    - ME
+    - SE
+    waypoints_xy:
+    - - 80.0
+      - 70.0
+    - - 80.0
+      - 96.0
+    - - 136.0
+      - 96.0
+    - - 136.0
+      - 60.0
+    - - 136.0
+      - 34.0
+    length_3d_m: 144.131
+    signature: e8e6df1336eb85a9
+  - id: L6_unseen_6006
+    family: L6
+    split: test_unseen
+    seed: 6006
+    node_sequence:
+    - SW
+    - NW
+    - NC
+    - NE
+    waypoints_xy:
+    - - 24.0
+      - 28.0
+    - - 24.0
+      - 96.0
+    - - 80.0
+      - 96.0
+    - - 128.0
+      - 96.0
+    length_3d_m: 172.0
+    signature: b71c42acbf450bad
+  - id: L6_unseen_6007
+    family: L6
+    split: test_unseen
+    seed: 6007
+    node_sequence:
+    - NW
+    - NC
+    - MC
+    - ME
+    - NE
+    waypoints_xy:
+    - - 32.0
+      - 96.0
+    - - 80.0
+      - 96.0
+    - - 80.0
+      - 60.0
+    - - 136.0
+      - 60.0
+    - - 136.0
+      - 92.0
+    length_3d_m: 172.166
+    signature: f45956e2f41ec8ba
+  - id: L6_unseen_6008
+    family: L6
+    split: test_unseen
+    seed: 6008
+    node_sequence:
+    - MC
+    - NC
+    - NE
+    - ME
+    - SE
+    waypoints_xy:
+    - - 80.0
+      - 66.0
+    - - 80.0
+      - 96.0
+    - - 136.0
+      - 96.0
+    - - 136.0
+      - 60.0
+    - - 136.0
+      - 28.0
+    length_3d_m: 154.131
+    signature: 11d46556fb1ef60a
+  - id: L6_unseen_6009
+    family: L6
+    split: test_unseen
+    seed: 6009
+    node_sequence:
+    - MC
+    - NC
+    - NW
+    - SW
+    - SC
+    - SE
+    waypoints_xy:
+    - - 80.0
+      - 66.0
+    - - 80.0
+      - 96.0
+    - - 24.0
+      - 96.0
+    - - 24.0
+      - 24.0
+    - - 80.0
+      - 24.0
+    - - 132.0
+      - 24.0
+    length_3d_m: 266.0
+    signature: 65eadb97b9a9795f
+  - id: L6_unseen_6010
+    family: L6
+    split: test_unseen
+    seed: 6010
+    node_sequence:
+    - NW
+    - SW
+    - SC
+    - SE
+    - ME
+    - NE
+    waypoints_xy:
+    - - 24.0
+      - 86.0
+    - - 24.0
+      - 24.0
+    - - 80.0
+      - 24.0
+    - - 136.0
+      - 24.0
+    - - 136.0
+      - 60.0
+    - - 136.0
+      - 90.0
+    length_3d_m: 240.131
+    signature: 22da0e3ffb1115d5
+  - id: L6_unseen_6011
+    family: L6
+    split: test_unseen
+    seed: 6011
+    node_sequence:
+    - ME
+    - NE
+    - NC
+    - MC
+    waypoints_xy:
+    - - 136.0
+      - 66.0
+    - - 136.0
+      - 96.0
+    - - 80.0
+      - 96.0
+    - - 80.0
+      - 64.0
+    length_3d_m: 118.06
+    signature: 69fcec0fb4c420a3
+  - id: L6_unseen_6012
+    family: L6
+    split: test_unseen
+    seed: 6012
+    node_sequence:
+    - MC
+    - SC
+    - SE
+    - ME
+    - NE
+    - NC
+    waypoints_xy:
+    - - 80.0
+      - 52.0
+    - - 80.0
+      - 24.0
+    - - 136.0
+      - 24.0
+    - - 136.0
+      - 60.0
+    - - 136.0
+      - 96.0
+    - - 84.0
+      - 96.0
+    length_3d_m: 208.131
+    signature: d8b388fcdb00b29c

@@ -1,0 +1,214 @@
+schema_version: '1.0'
+step: A07
+zone_id: Z4_SEQUENCE
+world_name: subject2_a07_sequence
+road_center_y_m: 96.0
+reference_z_m: 2.0
+corridor_z_bounds_m:
+- 1.0
+- 10.0
+h_altitude_band_m:
+- 15.0
+- 25.0
+nominal_cruise_speed_mps: 1.5
+ruins:
+- id: R1_ruin
+  x_min: 46.0
+  x_max: 51.0
+  y_min: 90.5
+  y_max: 101.5
+  z_min: 0.0
+  z_max: 4.2
+- id: R2_ruin
+  x_min: 61.0
+  x_max: 66.0
+  y_min: 90.5
+  y_max: 101.5
+  z_min: 0.0
+  z_max: 5.3
+- id: R3_ruin
+  x_min: 98.0
+  x_max: 104.0
+  y_min: 90.5
+  y_max: 101.5
+  z_min: 0.0
+  z_max: 3.6
+gaps:
+  short_gap:
+    id: GAP_SHORT_R1_R2
+    x_start: 51.0
+    x_end: 61.0
+    length_m: 10.0
+    duration_at_vnom_s: 6.67
+    policy: allow_hold_altitude
+    note: 短间隔废墟之间允许保持越障高度，不强迫重复下降
+  long_gap:
+    id: GAP_LONG_R2_R3
+    x_start: 66.0
+    x_end: 98.0
+    length_m: 32.0
+    duration_at_vnom_s: 21.33
+    policy: require_return_to_2m
+    note: 长空档提供 21.3 s 窗口（远超 B03 5s 回归+1s 稳定），应安全回归 2.0±0.5m 参考带
+occluder_buildings:
+- id: BLDG_IE_N
+  x_min: 89.0
+  x_max: 127.0
+  y_min: 68.0
+  y_max: 87.0
+  z_min: 0.0
+  z_max: 28.0
+- id: BLDG_IE_S
+  x_min: 89.0
+  x_max: 127.0
+  y_min: 33.0
+  y_max: 52.0
+  z_min: 0.0
+  z_max: 27.0
+- id: BLDG_IW_N
+  x_min: 33.0
+  x_max: 71.0
+  y_min: 63.0
+  y_max: 87.0
+  z_min: 0.0
+  z_max: 26.0
+conflict_points:
+  P1_CURRENT:
+    pos:
+    - 104.0
+    - 60.0
+    - 1.0
+    radius: 0.85
+    rgb:
+    - 0.98
+    - 0.18
+    - 0.12
+    desc: 中东支路当前动态盲区风险点
+  P2_NEXT:
+    pos:
+    - 108.0
+    - 96.0
+    - 1.5
+    radius: 0.85
+    rgb:
+    - 0.1
+    - 0.9
+    - 0.35
+    desc: 北主干道 R3 废墟后方下一障碍风险点
+opposing_demands:
+  DEMAND_RECHECK_NEAR:
+    seed: 7001
+    trigger_time_s: 8.0
+    target_point: P1_CURRENT
+    h_safe_viewpoint:
+    - 104.0
+    - 56.0
+    - 18.0
+    l_safe_action: L 在支路入口安全区等待至复看确认空闲后通过
+    safe_solution_verified: true
+  DEMAND_LOOKAHEAD_FAR:
+    seed: 7002
+    trigger_time_s: 8.0
+    target_point: P2_NEXT
+    h_safe_viewpoint:
+    - 108.0
+    - 108.0
+    - 19.0
+    l_safe_action: L 在 GAP_LONG 回归 2m 后按序爬升越过 R3(3.6m) 并避开 P2_NEXT
+    safe_solution_verified: true
+candidate_viewpoints:
+- id: VP_P1_ONLY
+  pos:
+  - 104.0
+  - 56.0
+  - 18.0
+  expected: ONLY_CURRENT
+- id: VP_P1_WEST
+  pos:
+  - 94.0
+  - 59.0
+  - 17.5
+  expected: ONLY_CURRENT
+- id: VP_P1_EAST
+  pos:
+  - 118.0
+  - 60.0
+  - 20.0
+  expected: ONLY_CURRENT
+- id: VP_P2_ONLY
+  pos:
+  - 108.0
+  - 108.0
+  - 19.0
+  expected: ONLY_NEXT
+- id: VP_P2_WEST
+  pos:
+  - 92.0
+  - 98.0
+  - 18.5
+  expected: ONLY_NEXT
+- id: VP_P2_EAST
+  pos:
+  - 122.0
+  - 96.0
+  - 21.0
+  expected: ONLY_NEXT
+- id: VP_NEITHER_1
+  pos:
+  - 80.0
+  - 76.0
+  - 16.0
+  expected: NEITHER
+- id: VP_NEITHER_2
+  pos:
+  - 134.0
+  - 78.0
+  - 17.0
+  expected: NEITHER
+- id: VP_NEITHER_3
+  pos:
+  - 106.0
+  - 30.0
+  - 16.0
+  expected: NEITHER
+cameras:
+  vp_p1_only:
+    topic: /a07/cam/vp_p1_only
+    pos:
+    - 104.0
+    - 56.0
+    - 18.0
+    target:
+    - 104.0
+    - 60.0
+    - 1.0
+  vp_p2_only:
+    topic: /a07/cam/vp_p2_only
+    pos:
+    - 108.0
+    - 108.0
+    - 19.0
+    target:
+    - 108.0
+    - 96.0
+    - 1.5
+  vp_neither:
+    topic: /a07/cam/vp_neither
+    pos:
+    - 80.0
+    - 76.0
+    - 16.0
+    target:
+    - 108.0
+    - 78.0
+    - 4.0
+  seq_overview:
+    topic: /a07/cam/seq_overview
+    pos:
+    - 82.0
+    - 24.0
+    - 56.0
+    target:
+    - 86.0
+    - 82.0
+    - 4.0

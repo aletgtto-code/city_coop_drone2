@@ -1,0 +1,46 @@
+# ==============================================================================
+# 文件名称：rviz/a07_sequence.rviz
+# 所属步骤：A07（场景四，连续废墟、街角盲区和观测冲突）
+# 功能说明：预配置全窗口 RViz2（use_sim_time:=true），展开 5 面板 + VP_P1_ONLY / VP_P2_ONLY 双路实时冲突画面。
+# ==============================================================================
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 78
+    Name: Displays
+    Property Tree Widget:
+      Expanded: [/Global Options1, /VP_P1_Only1, /VP_P2_Only1]
+      Splitter Ratio: 0.5
+    Tree Height: 380
+  - {Class: rviz_common/Selection, Name: Selection}
+  - {Class: rviz_common/Tool Properties, Expanded: [/2D Goal Pose1, /Publish Point1], Name: Tool Properties, Splitter Ratio: 0.58}
+  - {Class: rviz_common/Views, Expanded: [/Current View1], Name: Views, Splitter Ratio: 0.5}
+  - {Class: rviz_common/Time, Experimental: false, Name: Time, SyncMode: 0, SyncSource: ""}
+Visualization Manager:
+  Class: ""
+  Displays:
+    - {Alpha: 0.35, Cell Size: 5, Class: rviz_default_plugins/Grid, Color: 150; 155; 165, Enabled: true, Line Style: {Line Width: 0.05, Value: Lines}, Name: ENU_Grid_5m, Normal Cell Count: 0, Offset: {X: 86, Y: 78, Z: 0}, Plane: XY, Plane Cell Count: 22, Reference Frame: <Fixed Frame>, Value: true}
+    - {Class: rviz_default_plugins/Image, Enabled: true, Max Value: 1, Median window: 5, Min Value: 0, Name: VP_P1_Only, Normalize Range: true, Topic: {Depth: 5, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Best Effort, Value: /a07/cam/vp_p1_only}, Value: true}
+    - {Class: rviz_default_plugins/Image, Enabled: true, Max Value: 1, Median window: 5, Min Value: 0, Name: VP_P2_Only, Normalize Range: true, Topic: {Depth: 5, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Best Effort, Value: /a07/cam/vp_p2_only}, Value: true}
+  Enabled: true
+  Global Options: {Background Color: 34; 40; 48, Fixed Frame: world, Frame Rate: 30}
+  Name: root
+  Tools: [{Class: rviz_default_plugins/Interact, Hide Inactive Objects: true}, {Class: rviz_default_plugins/MoveCamera}, {Class: rviz_default_plugins/Select}, {Class: rviz_default_plugins/FocusCamera}]
+  Transformation: {Current: {Class: rviz_default_plugins/TF}}
+  Value: true
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Distance: 110.0, Focal Point: {X: 86.0, Y: 78.0, Z: 6.0}, Invert Z Axis: false, Name: Current View, Near Clip Distance: 0.05, Pitch: 0.72, Target Frame: <Fixed Frame>, Value: Orbit (rviz_default_plugins), Yaw: -1.57}
+    Saved: ~
+Window Geometry:
+  Displays: {collapsed: false}
+  Height: 920
+  Hide Left Dock: false
+  Hide Right Dock: false
+  Selection: {collapsed: false}
+  Time: {collapsed: false}
+  Tool Properties: {collapsed: false}
+  VP_P1_Only: {collapsed: false}
+  VP_P2_Only: {collapsed: false}
+  Views: {collapsed: false}
+  Width: 1480
+  X: 40
+  Y: 30

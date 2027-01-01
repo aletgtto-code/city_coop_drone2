@@ -7,12 +7,15 @@
 #   1. 加载 ROS 2 Humble 环境，并定位 subject2 工程目录（严格隔离，不访问其他工程）；
 #   2. 默认以【暂停状态】启动 Ignition Gazebo Fortress 6.18.0（含 GUI 窗口）加载
 #      world/a01_empty_engine.sdf；
-#   3. 启动 ros_gz_bridge 将 Gazebo 仿真时钟 /world/subject2_a01_empty/clock 桥接至 ROS 2 /clock；
+#   3. 直接启动 ros_gz_bridge/parameter_bridge 可执行文件，将 Gazebo 仿真时钟
+#      /world/subject2_a01_empty/clock 桥接至 ROS 2 /clock（消除 ros2 run 包装层孤儿风险）；
 #   4. 启动 scripts/a01_clock_viz_node.py 实时向 RViz2 广播 ENU 2m 基准与仿真状态；
-#   5. 启动预配置全窗口的 RViz2（rviz/a01_empty_engine.rviz），一次性展开全部面板；
+#   5. 启动预配置全窗口的 RViz2（rviz/a01_empty_engine.rviz）并传入 use_sim_time:=true，
+#      确保底部 Time 面板与仿真时钟/暂停状态严格同步；
 #   6. 打开后仿真保持暂停不运行，在终端明确提示并等待用户输入 y 后，才调用
 #      WorldControl 服务正式解除暂停、开始推进仿真时钟；
-#   7. 退出（Ctrl+C 或输入 q）时自动清理所有后台进程，确保无残留仿真/可视化进程。
+#   7. 退出（输入 q、按 Ctrl+C / SIGINT、或 --duration 到期）时递归回收全部子孙进程树，
+#      确保系统内零残留仿真、桥接或可视化进程。
 #
 # 可选参数（仅用于自动化测试与独立复核，默认直接运行严格遵循交互式 y 启动）：
 #   --headless     无 GUI 模式启动（跳过 Gazebo GUI 与 RViz2 窗口，仅用于自动化验证）
@@ -27,6 +30,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 WORLD_FILE="${PROJECT_ROOT}/world/a01_empty_engine.sdf"
 RVIZ_CONFIG="${PROJECT_ROOT}/rviz/a01_empty_engine.rviz"
+BRIDGE_BIN="/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
 WORLD_NAME="subject2_a01_empty"
 
 HEADLESS=0
@@ -54,7 +58,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# 核验关键工程文件存在
+# 核验关键工程文件与桥接可执行文件存在
 if [[ ! -f "${WORLD_FILE}" ]]; then
   echo "[A01][错误] 未找到空引擎世界文件：${WORLD_FILE}" >&2
   exit 1
@@ -63,34 +67,84 @@ if [[ ! -f "${RVIZ_CONFIG}" ]]; then
   echo "[A01][错误] 未找到 RViz2 配置文件：${RVIZ_CONFIG}" >&2
   exit 1
 fi
+if [[ ! -x "${BRIDGE_BIN}" ]]; then
+  echo "[A01][错误] 未找到 ros_gz_bridge 可执行文件：${BRIDGE_BIN}" >&2
+  exit 1
+fi
 
-# ==================== 第二部分：ROS 2 环境加载与子进程回收钩子 ====================
+# ==================== 第二部分：ROS 2 环境加载与递归进程树清理钩子 ====================
 set +u
 source /opt/ros/humble/setup.bash
 set -u
 
 PIDS=()
 
-# 统一退出清理函数：无论正常退出还是 Ctrl+C，均回收所有已启动进程，杜绝残留
+# 递归收集指定 PID 的全部子孙进程（自底向上顺序，确保子进程与父进程全部收到信号）
+collect_descendants() {
+  local parent_pid="$1"
+  local child_pid
+  for child_pid in $(pgrep -P "${parent_pid}" 2>/dev/null || true); do
+    collect_descendants "${child_pid}"
+    echo "${child_pid}"
+  done
+}
+
+# 对进程树发送指定信号（先终止子孙，再终止根进程）
+signal_tree() {
+  local sig="$1"
+  local root_pid="$2"
+  local desc
+  for desc in $(collect_descendants "${root_pid}"); do
+    kill "-${sig}" "${desc}" 2>/dev/null || true
+  done
+  kill "-${sig}" "${root_pid}" 2>/dev/null || true
+}
+
+# 统一退出清理函数：支持 q、Ctrl+C(SIGINT)、SIGTERM 与 --duration 正常退出，杜绝任何孤儿进程
 cleanup() {
+  local exit_code=$?
   trap - EXIT INT TERM
   echo ""
-  echo "[A01] 正在关闭所有仿真与可视化进程..."
+  echo "[A01] 正在递归关闭所有仿真、桥接与可视化进程树..."
+
+  # 第一阶段：发送 SIGTERM 让全部进程及子孙进程优雅退出
   for pid in "${PIDS[@]:-}"; do
     if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-      kill -TERM "${pid}" 2>/dev/null || true
+      signal_tree TERM "${pid}"
     fi
   done
-  sleep 0.6
+
+  # 最多等待 2.5 s 让进程树自然退出
+  for _ in $(seq 1 25); do
+    local any_alive=0
+    for pid in "${PIDS[@]:-}"; do
+      if [[ -n "${pid}" ]]; then
+        if kill -0 "${pid}" 2>/dev/null || [[ -n "$(collect_descendants "${pid}")" ]]; then
+          any_alive=1
+          break
+        fi
+      fi
+    done
+    if [[ "${any_alive}" -eq 0 ]]; then
+      break
+    fi
+    sleep 0.1
+  done
+
+  # 第二阶段：对仍未退出的顽固进程或子孙补发 SIGKILL 强制回收
   for pid in "${PIDS[@]:-}"; do
-    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-      kill -KILL "${pid}" 2>/dev/null || true
+    if [[ -n "${pid}" ]]; then
+      signal_tree KILL "${pid}"
     fi
   done
+
   wait 2>/dev/null || true
-  echo "[A01] 清理完成，已无残留进程。"
+  echo "[A01] 进程树清理完成。"
+  exit "${exit_code}"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # ==================== 第三部分：暂停态启动 Ignition Gazebo ====================
 # 注意：严格不传入 -r 参数，使世界加载完毕后默认保持暂停态（sim_time = 0.000 s）
@@ -127,9 +181,9 @@ fi
 echo "[A01] Ignition Gazebo 已就绪且当前保持【暂停状态】（未开始仿真）。"
 
 # ==================== 第四部分：启动 ROS 2 时钟桥接与可视化全窗口 ====================
-# 4.1 桥接 Gazebo 时钟到 ROS 2 /clock 话题
-echo "[A01] 启动 ros_gz_bridge 桥接仿真时钟..."
-ros2 run ros_gz_bridge parameter_bridge \
+# 4.1 直接拉起 parameter_bridge 可执行文件，桥接 Gazebo 时钟到 ROS 2 /clock 话题
+echo "[A01] 启动 ros_gz_bridge/parameter_bridge 桥接仿真时钟..."
+"${BRIDGE_BIN}" \
   "/world/${WORLD_NAME}/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
   --ros-args -r "/world/${WORLD_NAME}/clock:=/clock" \
   >/tmp/subject2_a01_bridge.log 2>&1 &
@@ -142,10 +196,10 @@ python3 "${PROJECT_ROOT}/scripts/a01_clock_viz_node.py" >/tmp/subject2_a01_viz.l
 VIZ_PID=$!
 PIDS+=("${VIZ_PID}")
 
-# 4.3 在非 headless 模式下，一次性打开预配置好全窗口的 RViz2
+# 4.3 在非 headless 模式下，一次性打开预配置好全窗口的 RViz2（启用 use_sim_time 同步仿真时钟）
 if [[ "${HEADLESS}" -eq 0 ]]; then
-  echo "[A01] 正在打开预配置全窗口 RViz2 (${RVIZ_CONFIG})..."
-  rviz2 -d "${RVIZ_CONFIG}" >/tmp/subject2_a01_rviz.log 2>&1 &
+  echo "[A01] 正在打开预配置全窗口 RViz2 (${RVIZ_CONFIG}，use_sim_time:=true)..."
+  rviz2 -d "${RVIZ_CONFIG}" --ros-args -p use_sim_time:=true >/tmp/subject2_a01_rviz.log 2>&1 &
   RVIZ_PID=$!
   PIDS+=("${RVIZ_PID}")
   sleep 1.5

@@ -11,17 +11,19 @@
   2. 两次完全独立的空引擎冷启动测试（Cold Start #1 & #2）：
      - 每次以默认暂停态启动 Ignition Gazebo Fortress 6.18.0 加载 world/a01_empty_engine.sdf；
      - 验证初始暂停状态下仿真时钟保持停滞（验证“打开先不仿真”的底层能力）；
-     - 解除暂停推进仿真时钟，采样多帧核验仿真时间单调递增且步进正常（>= 1.0 s）；
-     - 发送 WorldControl reset(all=true, pause=true) 重置仿真，核验时钟归零（<= 0.02 s）；
+     - 解除暂停推进仿真时钟，采样多帧核验仿真时间单调递增且步进正常（>= 0.8 s）；
+     - 发送 WorldControl reset(all=true, pause=true) 重置仿真，核验单步探针归零（<= 0.05 s）；
      - 重置后再次短暂推进，核验重置后仍可恢复正常步进；
      - 完整回收进程并核验无残留仿真进程；
-  3. 交互式 y 键触发启动流程验证：
-     - 启动 scripts/a01_launch_all.sh --headless（保留 y 键交互等待）；
-     - 先输入非 y 字符（如 n），确认仿真始终保持暂停（sim_time = 0.000 s）；
-     - 再输入 y，确认脚本正确调用 WorldControl 解除暂停且仿真时钟开始递增；
-     - 随后安全终止并核验进程清空。
-  4. 将全过程原始日志与机器可读 JSON 汇总输出至指定日志文件（默认写入 A01 验收目录
-     /home/a/city_coop_drone/review/subject2_review/A01/R01/startup.log）。
+  3. 一键启动脚本 scripts/a01_launch_all.sh 的 y 键触发与三种真实退出路径零残留闭环验证：
+     - 路径 1（输入 n 保持暂停 -> 输入 y 推进 -> 仅向 bash 主进程发 SIGINT 退出）：
+       不依赖外部 os.killpg 兜底，直接验证脚本自身 cleanup() 递归清理后残留进程数为 0；
+     - 路径 2（等待 y 提示处输入 q 退出）：
+       验证脚本自然退出（exit=0）且全系统无 ign/parameter_bridge/rviz2/viz 残留进程；
+     - 路径 3（--headless --auto-start --duration 2 自动定时退出）：
+       验证脚本运行结束后自然退出（exit=0）且全系统无残留进程；
+  4. 将全过程原始日志与机器可读 JSON 汇总输出至指定日志文件（默认写入 A01 R02 验收目录
+     /home/a/city_coop_drone/review/subject2_review/A01/R02/startup.log）。
 ================================================================================
 """
 
@@ -41,7 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # ==================== 第一部分：常量与路径边界配置 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORLD = PROJECT_ROOT / "world" / "a01_empty_engine.sdf"
-DEFAULT_LOG = Path("/home/a/city_coop_drone/review/subject2_review/A01/R01/startup.log")
+DEFAULT_LOG = Path("/home/a/city_coop_drone/review/subject2_review/A01/R02/startup.log")
 WORLD_NAME = "subject2_a01_empty"
 CLOCK_TOPIC = f"/world/{WORLD_NAME}/clock"
 CONTROL_SERVICE = f"/world/{WORLD_NAME}/control"
@@ -60,7 +62,7 @@ FORBIDDEN_PATTERNS = [
 ]
 
 
-# ==================== 第二部分：Ignition 通信与时钟采样工具 ====================
+# ==================== 第二部分：Ignition 通信、时钟采样与残留进程核查 ====================
 def read_sim_clock_once(timeout_sec: float = 2.0) -> Optional[float]:
     """通过 ign topic 采样一帧仿真时钟，解析 sim.sec 与 sim.nsec 为浮点秒数。"""
     cmd = ["ign", "topic", "-e", "-n", "1", "-t", CLOCK_TOPIC]
@@ -77,7 +79,6 @@ def read_sim_clock_once(timeout_sec: float = 2.0) -> Optional[float]:
         return None
 
     text = proc.stdout or ""
-    # 从输出中提取 sim { sec: ... nsec: ... } 块
     sim_match = re.search(r"sim\s*\{([^}]*)\}", text, flags=re.DOTALL)
     if not sim_match:
         return None
@@ -118,11 +119,11 @@ def call_world_control(req_proto: str, timeout_ms: int = 5000) -> Tuple[bool, st
     return ok, output
 
 
-def wait_for_control_service(gz_proc: subprocess.Popen, timeout_sec: float = 15.0) -> bool:
+def wait_for_control_service(proc: subprocess.Popen, timeout_sec: float = 18.0) -> bool:
     """轮询等待 /world/<name>/control 服务在 Ignition Transport 注册完成。"""
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if gz_proc.poll() is not None:
+        if proc.poll() is not None:
             return False
         res = subprocess.run(
             ["ign", "service", "-l"],
@@ -139,7 +140,7 @@ def wait_for_control_service(gz_proc: subprocess.Popen, timeout_sec: float = 15.
 
 
 def terminate_process_group(proc: subprocess.Popen) -> None:
-    """按进程组优雅终止子进程，避免遗留后台 Gazebo 或 ROS 2 进程。"""
+    """仅用于冷启动单元测试或异常兜底时按进程组回收子进程。"""
     if proc.poll() is not None:
         return
     try:
@@ -153,6 +154,24 @@ def terminate_process_group(proc: subprocess.Popen) -> None:
             pass
 
 
+def check_no_lingering_sim_processes() -> List[str]:
+    """全量核查系统内是否存在残留的 ign gazebo、parameter_bridge、rviz2 或 a01_clock_viz_node 进程。"""
+    pattern = r"ign gazebo|parameter_bridge.*subject2_a01_empty|a01_clock_viz_node|subject2_a01_empty|rviz2.*a01_empty_engine"
+    proc = subprocess.run(
+        ["pgrep", "-af", pattern],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    lines = [
+        ln.strip()
+        for ln in proc.stdout.splitlines()
+        if ln.strip() and "pgrep" not in ln and "a01_verify_engine.py" not in ln
+    ]
+    return lines
+
+
 # ==================== 第三部分：目录隔离与边界合规检查 ====================
 def check_isolation_and_scope(log_lines: List[str]) -> Dict[str, Any]:
     """扫描整个 subject2 工程目录，核验无旧工程路径引用或违规旧入口。"""
@@ -160,11 +179,9 @@ def check_isolation_and_scope(log_lines: List[str]) -> Dict[str, Any]:
     scanned_files = 0
 
     for root, dirs, files in os.walk(PROJECT_ROOT):
-        # 跳过 .git 内部元数据目录
         dirs[:] = [d for d in dirs if d != ".git" and d != "__pycache__"]
         for fname in sorted(files):
             fpath = Path(root) / fname
-            # 跳过脚本自身中用于定义检查正则的列表行
             if fpath.resolve() == Path(__file__).resolve():
                 continue
             try:
@@ -204,7 +221,6 @@ def run_single_cold_start(run_idx: int, world_file: Path, log_lines: List[str]) 
     log_lines.append(f"\n--- Cold Start #{run_idx} 开始 ---")
     t_start_wall = time.monotonic()
 
-    # 1. 启动无头空引擎（严格不加 -r，确保默认处于暂停态）
     cmd = ["ign", "gazebo", "-s", "-v", "2", str(world_file)]
     log_lines.append(f"[RUN {run_idx}] 启动命令: {' '.join(cmd)}")
     gz_proc = subprocess.Popen(
@@ -235,17 +251,16 @@ def run_single_cold_start(run_idx: int, world_file: Path, log_lines: List[str]) 
         if not ready:
             return result
 
-        # 2. 检验默认暂停态：等待 0.8 s 后采样时钟，或验证尚未发布推进帧（sim_time <= 0.01 s）
+        # 检验默认暂停态
         time.sleep(0.8)
         paused_t = read_sim_clock_once(timeout_sec=1.2)
-        # 在 Ignition Fortress 中，暂停态初始未步进时 /clock 可能暂未发布消息或保持 0.000 s
         paused_ok = (paused_t is None) or (paused_t <= 0.01)
         result["paused_initial_sec"] = 0.0 if paused_t is None else round(paused_t, 6)
         log_lines.append(
             f"[RUN {run_idx}] 初始暂停态时钟={paused_t} (规范视为 0.0 s，暂停保持={'PASS' if paused_ok else 'FAIL'})"
         )
 
-        # 3. 解除暂停，开始推进仿真时钟
+        # 解除暂停并采样多帧验证单调递增
         ok_unpause, out_unpause = call_world_control("pause: false")
         log_lines.append(f"[RUN {run_idx}] 解除暂停 pause:false -> ok={ok_unpause} ({out_unpause})")
 
@@ -266,13 +281,12 @@ def run_single_cold_start(run_idx: int, world_file: Path, log_lines: List[str]) 
             f"[RUN {run_idx}] 推进采样={samples}，单调递增={monotonic}，累计推进={delta_adv:.3f} s"
         )
 
-        # 4. 重置仿真世界（reset.all=true 且回到 pause=true）
+        # 发送重置并单步探针验证时钟归零
         ok_reset, out_reset = call_world_control("reset: {all: true}, pause: true")
         result["reset_service_ok"] = ok_reset
         log_lines.append(f"[RUN {run_idx}] 发送重置 reset.all=true,pause=true -> ok={ok_reset} ({out_reset})")
         time.sleep(0.4)
 
-        # 触发单步步进 1 步（0.01 s）以便读出重置后的确切仿真时钟（验证时钟已从 >1.0s 归零至 ~0.01s）
         ok_step, out_step = call_world_control("pause: true, multi_step: 1")
         log_lines.append(f"[RUN {run_idx}] 重置后单步探针 multi_step:1 -> ok={ok_step} ({out_step})")
         after_reset = read_sim_clock_once(timeout_sec=2.0)
@@ -284,7 +298,7 @@ def run_single_cold_start(run_idx: int, world_file: Path, log_lines: List[str]) 
             f"[RUN {run_idx}] 重置后时钟探针={after_reset} s (归零判定={'PASS' if reset_zero_ok else 'FAIL'})"
         )
 
-        # 5. 重置后再次恢复运行，验证时钟能正常从 0 附近重新推进
+        # 重置后再次推进
         ok_resume, _ = call_world_control("pause: false")
         time.sleep(0.55)
         post_adv = read_sim_clock_once(timeout_sec=2.0)
@@ -319,10 +333,10 @@ def run_single_cold_start(run_idx: int, world_file: Path, log_lines: List[str]) 
         time.sleep(0.6)
 
 
-# ==================== 第五部分：一键启动脚本 y 键交互暂停/触发验证 ====================
-def verify_y_trigger_launcher(log_lines: List[str]) -> Dict[str, Any]:
-    """验证 scripts/a01_launch_all.sh 在输入非 y 时保持暂停，输入 y 后才推进仿真。"""
-    log_lines.append("\n--- 一键启动脚本 y 键触发机制闭环验证 开始 ---")
+# ==================== 第五部分：一键启动脚本 y 触发与三路径真实退出零残留验证 ====================
+def verify_launcher_y_and_sigint(log_lines: List[str]) -> Dict[str, Any]:
+    """路径 1：输入 n 保持暂停 -> 输入 y 启动仿真 -> 仅向 bash 主进程发 SIGINT，检验脚本自身清理零残留。"""
+    log_lines.append("\n--- 一键启动脚本验证 [路径1: y 键触发 + SIGINT 自身清理] 开始 ---")
     launcher = PROJECT_ROOT / "scripts" / "a01_launch_all.sh"
     proc = subprocess.Popen(
         ["bash", str(launcher), "--headless"],
@@ -330,7 +344,6 @@ def verify_y_trigger_launcher(log_lines: List[str]) -> Dict[str, Any]:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        preexec_fn=os.setsid,
     )
 
     res: Dict[str, Any] = {
@@ -339,35 +352,19 @@ def verify_y_trigger_launcher(log_lines: List[str]) -> Dict[str, Any]:
         "clock_before_y_sec": None,
         "started_after_y": False,
         "clock_after_y_sec": None,
+        "sigint_exit_code": None,
+        "lingering_after_sigint": [],
         "passed": False,
     }
 
     try:
-        # 等待启动器准备好 Gazebo 服务并进入等待 y 提示阶段
-        deadline = time.monotonic() + 18.0
-        ready = False
-        while time.monotonic() < deadline:
-            if proc.poll() is not None:
-                break
-            chk = subprocess.run(
-                ["ign", "service", "-l"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                timeout=3.0,
-                check=False,
-            )
-            if CONTROL_SERVICE in chk.stdout:
-                ready = True
-                break
-            time.sleep(0.3)
-
+        ready = wait_for_control_service(proc, timeout_sec=18.0)
         if not ready or proc.stdin is None:
-            log_lines.append("[Y-TRIGGER] 启动器未能就绪，判定=FAIL")
+            log_lines.append("[PATH-1] 启动器未能就绪，判定=FAIL")
             return res
 
-        # 额外等待 1.5 s 让桥接与提示输出完成，先发送非法按键 'n' 验证不提前启动
-        time.sleep(1.5)
+        # 输入非 y 键 'n'，核验保持暂停
+        time.sleep(1.2)
         proc.stdin.write("n\n")
         proc.stdin.flush()
         time.sleep(0.8)
@@ -376,10 +373,10 @@ def verify_y_trigger_launcher(log_lines: List[str]) -> Dict[str, Any]:
         res["clock_before_y_sec"] = 0.0 if t_before is None else round(t_before, 6)
         res["stayed_paused_before_y"] = stayed_paused
         log_lines.append(
-            f"[Y-TRIGGER] 输入 'n' 后仿真时钟={t_before} (保持暂停={'PASS' if stayed_paused else 'FAIL'})"
+            f"[PATH-1] 输入 'n' 后仿真时钟={t_before} (保持暂停={'PASS' if stayed_paused else 'FAIL'})"
         )
 
-        # 发送确认按键 'y'，验证仿真正式解除暂停并推进
+        # 输入确认键 'y'，核验时钟推进
         proc.stdin.write("y\n")
         proc.stdin.flush()
         time.sleep(1.0)
@@ -388,38 +385,108 @@ def verify_y_trigger_launcher(log_lines: List[str]) -> Dict[str, Any]:
         res["clock_after_y_sec"] = None if t_after is None else round(t_after, 6)
         res["started_after_y"] = started_ok
         log_lines.append(
-            f"[Y-TRIGGER] 输入 'y' 后仿真时钟={t_after} s (启动推进={'PASS' if started_ok else 'FAIL'})"
+            f"[PATH-1] 输入 'y' 后仿真时钟={t_after} s (启动推进={'PASS' if started_ok else 'FAIL'})"
         )
 
-        res["passed"] = bool(stayed_paused and started_ok)
-        log_lines.append(f"--- 一键启动脚本 y 键触发验证结束：{'PASS' if res['passed'] else 'FAIL'} ---")
+        # 关键检查：仅向 bash 主进程发 SIGINT（不用 os.killpg），真实考验 cleanup() 进程树回收
+        proc.send_signal(signal.SIGINT)
+        try:
+            exit_code = proc.wait(timeout=10.0)
+        except subprocess.TimeoutExpired:
+            exit_code = -999
+            proc.kill()
+            proc.wait(timeout=3.0)
+        time.sleep(0.6)
+        lingering = check_no_lingering_sim_processes()
+        res["sigint_exit_code"] = exit_code
+        res["lingering_after_sigint"] = lingering
+        log_lines.append(
+            f"[PATH-1] SIGINT 退出码={exit_code}，残留进程数={len(lingering)} -> {lingering}"
+        )
+
+        res["passed"] = bool(stayed_paused and started_ok and exit_code != -999 and len(lingering) == 0)
+        log_lines.append(f"--- [路径1] 结束：{'PASS' if res['passed'] else 'FAIL'} ---")
         return res
     finally:
-        terminate_process_group(proc)
-        time.sleep(0.6)
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=3.0)
 
 
-# ==================== 第六部分：残留进程核查与主入口 ====================
-def check_no_lingering_sim_processes() -> List[str]:
-    """核查测试结束后系统内是否存在残留的 ign gazebo 或 a01_clock_viz_node 进程。"""
-    proc = subprocess.run(
-        ["pgrep", "-af", "ign gazebo|a01_clock_viz_node|subject2_a01_empty"],
+def verify_launcher_q_exit(log_lines: List[str]) -> Dict[str, Any]:
+    """路径 2：在 y 键提示处直接输入 q 退出，验证返回码 0 且全系统残留进程数为 0。"""
+    log_lines.append("\n--- 一键启动脚本验证 [路径2: 输入 q 退出零残留] 开始 ---")
+    launcher = PROJECT_ROOT / "scripts" / "a01_launch_all.sh"
+    proc = subprocess.Popen(
+        ["bash", str(launcher), "--headless"],
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
+    )
+    res: Dict[str, Any] = {
+        "exit_code": None,
+        "lingering_after_q": [],
+        "passed": False,
+    }
+    try:
+        ready = wait_for_control_service(proc, timeout_sec=18.0)
+        if not ready or proc.stdin is None:
+            log_lines.append("[PATH-2] 启动器未能就绪，判定=FAIL")
+            return res
+        time.sleep(1.2)
+        proc.stdin.write("q\n")
+        proc.stdin.flush()
+        try:
+            exit_code = proc.wait(timeout=10.0)
+        except subprocess.TimeoutExpired:
+            exit_code = -999
+            proc.kill()
+            proc.wait(timeout=3.0)
+        time.sleep(0.6)
+        lingering = check_no_lingering_sim_processes()
+        res["exit_code"] = exit_code
+        res["lingering_after_q"] = lingering
+        res["passed"] = bool(exit_code == 0 and len(lingering) == 0)
+        log_lines.append(
+            f"[PATH-2] 输入 'q' 退出码={exit_code}，残留进程数={len(lingering)}，判定={'PASS' if res['passed'] else 'FAIL'}"
+        )
+        return res
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=3.0)
+
+
+def verify_launcher_duration_exit(log_lines: List[str]) -> Dict[str, Any]:
+    """路径 3：以 --headless --auto-start --duration 2 自然到期退出，验证返回码 0 且零残留。"""
+    log_lines.append("\n--- 一键启动脚本验证 [路径3: --duration 2 自然退出零残留] 开始 ---")
+    launcher = PROJECT_ROOT / "scripts" / "a01_launch_all.sh"
+    proc = subprocess.run(
+        ["bash", str(launcher), "--headless", "--auto-start", "--duration", "2"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30.0,
         check=False,
     )
-    lines = [
-        ln.strip()
-        for ln in proc.stdout.splitlines()
-        if ln.strip() and "pgrep" not in ln and "a01_verify_engine.py" not in ln
-    ]
-    return lines
+    time.sleep(0.6)
+    lingering = check_no_lingering_sim_processes()
+    passed = bool(proc.returncode == 0 and len(lingering) == 0)
+    log_lines.append(
+        f"[PATH-3] --duration 2 退出码={proc.returncode}，残留进程数={len(lingering)}，判定={'PASS' if passed else 'FAIL'}"
+    )
+    return {
+        "exit_code": proc.returncode,
+        "lingering_after_duration": lingering,
+        "passed": passed,
+    }
 
 
+# ==================== 第六部分：主入口与原始日志汇总输出 ====================
 def main() -> int:
-    """串联 A01 全部验收检查并写出原始 startup.log。"""
-    parser = argparse.ArgumentParser(description="A01 空引擎双次冷启动与 y 触发机制验证")
+    """串联 A01 全部验收检查（含三路径真实退出清理校验）并写出原始 startup.log。"""
+    parser = argparse.ArgumentParser(description="A01 空引擎双次冷启动、y 触发与退出零残留验证")
     parser.add_argument("--world", type=Path, default=DEFAULT_WORLD, help="SDF 世界文件路径")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help="原始验收日志输出路径")
     args = parser.parse_args()
@@ -427,7 +494,7 @@ def main() -> int:
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
     log_lines: List[str] = [
         "================================================================================",
-        f"Subject2 A01 空引擎冷启动与边界验收原始日志 | 时间(北京时间): {now_bjt}",
+        f"Subject2 A01 R02 空引擎冷启动与全退出路径零残留原始日志 | 时间(北京时间): {now_bjt}",
         f"工程根目录: {PROJECT_ROOT}",
         f"世界文件:   {args.world}",
         "================================================================================",
@@ -436,18 +503,22 @@ def main() -> int:
     isolation_res = check_isolation_and_scope(log_lines)
     run1_res = run_single_cold_start(1, args.world, log_lines)
     run2_res = run_single_cold_start(2, args.world, log_lines)
-    y_trigger_res = verify_y_trigger_launcher(log_lines)
-    lingering = check_no_lingering_sim_processes()
-    log_lines.append(f"\n[CLEANUP] 测试后残留仿真进程数={len(lingering)}")
-    for ln in lingering:
+    path1_res = verify_launcher_y_and_sigint(log_lines)
+    path2_res = verify_launcher_q_exit(log_lines)
+    path3_res = verify_launcher_duration_exit(log_lines)
+    lingering_final = check_no_lingering_sim_processes()
+    log_lines.append(f"\n[FINAL-CLEANUP] 全部测试完成后残留进程数={len(lingering_final)}")
+    for ln in lingering_final:
         log_lines.append(f"  [LINGERING] {ln}")
 
     overall_pass = bool(
         isolation_res["passed"]
         and run1_res["passed"]
         and run2_res["passed"]
-        and y_trigger_res["passed"]
-        and len(lingering) == 0
+        and path1_res["passed"]
+        and path2_res["passed"]
+        and path3_res["passed"]
+        and len(lingering_final) == 0
     )
 
     summary = {
@@ -457,8 +528,10 @@ def main() -> int:
         "isolation": isolation_res,
         "cold_start_1": run1_res,
         "cold_start_2": run2_res,
-        "y_trigger_launcher": y_trigger_res,
-        "lingering_processes": lingering,
+        "launcher_path1_y_sigint": path1_res,
+        "launcher_path2_q_exit": path2_res,
+        "launcher_path3_duration_exit": path3_res,
+        "lingering_processes_final": lingering_final,
         "overall_pass": overall_pass,
     }
 

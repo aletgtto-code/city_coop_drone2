@@ -18,7 +18,7 @@ def read_if_present(path):
     return path.read_text(errors="replace") if path.exists() else ""
 
 
-def acquire(root,zone,gui):
+def acquire(root,zone,gui,*,aligned_collisions=False):
     """两种方式均从暂停态启动；采证取按键之后的物理时刻。"""
     directory=root/zone
     env=environment(Path.home()/".cache/subject2/a08-flight")
@@ -27,6 +27,8 @@ def acquire(root,zone,gui):
              "--evidence","--output",str(directory)]
     if not gui:
         command.append("--headless")
+    if aligned_collisions:
+        command.append("--aligned-collisions")
     console=root/f"{zone}_console.txt"
     with console.open("w") as stream:
         proc=ui.launch(command,env,stdin=subprocess.PIPE,stdout=stream,stderr=subprocess.STDOUT)
@@ -83,13 +85,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--mode",choices=("gui","egl"),required=True)
+    parser.add_argument("--aligned-collisions",action="store_true",help="在 A09 相机下重放 A10 碰撞层")
     parser.add_argument("--zones",nargs="+",choices=SAMPLES,default=tuple(SAMPLES))
     args=parser.parse_args()
     root=args.output.resolve()
     root.mkdir()
     records=[]
     for zone in args.zones:
-        row=acquire(root,zone,args.mode=="gui")
+        row=acquire(root,zone,args.mode=="gui",aligned_collisions=args.aligned_collisions)
         records.append(row)
         print(row,flush=True)
         csv_output(root/"workflow_checks.csv",records)

@@ -169,7 +169,7 @@ def count_remaining(groups):
     return remain
 
 
-def gui_run(directory, profile, build):
+def gui_run(directory, profile, build, *, target_s=11.2):
     """以真实 bash 入口验证 y、暂停、ROS 时钟并记录子进程退出。"""
     env = environment(build)
     # XCB 便于在 X11 窗口登记表中按本进程组取证。
@@ -215,7 +215,7 @@ def gui_run(directory, profile, build):
                     capture_window(window, directory / f"{name}_before_y.png", env)
                 send(b"y")
                 until(lambda: (drain(), "仿真已开始".encode() in console)[1])
-                after = until(lambda: sec if (sec := sim_seconds(env)) > 11.2 else 0, timeout=25)
+                after = until(lambda: sec if (sec := sim_seconds(env)) > target_s else 0, timeout=25)
                 for name, window in apps.items():
                     capture_window(window, directory / f"{name}_after_y.png", env)
                 process.send_signal(signal.SIGINT)

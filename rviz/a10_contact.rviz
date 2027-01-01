@@ -1,0 +1,29 @@
+# 仿真时钟与夹具实际轨迹。青线标定位接触面，三类状态由原始日志区分。
+Panels:
+  - {Class: rviz_common/Displays, Name: Displays, Help Height: 65}
+  - {Class: rviz_common/Views, Name: Views}
+  - {Class: rviz_common/Time, Name: Time, Experimental: false, SyncMode: 0}
+Visualization Manager:
+  Class: ""
+  Displays:
+    - {Class: rviz_default_plugins/Grid, Name: ENU (1 m), Enabled: true, Cell Size: 1, Plane Cell Count: 38, Color: '98; 110; 126'}
+    - {Class: rviz_default_plugins/MarkerArray, Name: Contact targets and measured motion, Enabled: true, Topic: {Value: /a10/sweep, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+  Enabled: true
+  Global Options: {Background Color: '29; 36; 48', Fixed Frame: world, Frame Rate: 30}
+  Name: root
+  Tools: [{Class: rviz_default_plugins/Interact}, {Class: rviz_default_plugins/MoveCamera}, {Class: rviz_default_plugins/Select}]
+  Transformation: {Current: {Class: rviz_default_plugins/TF}}
+  Value: true
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Distance: 41.0, Focal Point: {X: 0.0, Y: 0.0, Z: 4.0}, Name: Current View, Near Clip Distance: 0.05, Pitch: 0.39, Target Frame: <Fixed Frame>, Value: Orbit (rviz_default_plugins), Yaw: -0.2}
+Window Geometry:
+  Displays: {collapsed: false}
+  Views: {collapsed: false}
+  Time: {collapsed: false}
+  Hide Left Dock: false
+  Hide Right Dock: false
+  Height: 940
+  Width: 1450
+  X: 28
+  Y: 38
+  QMainWindow State: 000000ff00000000fd00000002000000000000014a0000035efc0200000002fb000000100044006900730070006c0061007900730100000000000002260000002b00fffffffb0000000a00560069006500770073010000022c000001320000002b00ffffff00000003000005aa00000048fc0200000001fb0000000800540069006d00650100000364000000480000002b00ffffff0000045a0000035e00000004000000040000000800000008fc00000000

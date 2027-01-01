@@ -100,7 +100,7 @@ def commands(zone, role):
     return ((0,0,0,0,0), *paths[zone][role])
 
 
-def build_world(zone, directory):
+def build_world(zone, directory, *, aligned_collisions=False):
     """套用原区模型并挂接传感器，旧的固定观察相机不进入本步世界。"""
     tree = base_world()
     world = tree.find("world")
@@ -163,6 +163,10 @@ def build_world(zone, directory):
             writer.writerows(commands(zone,role))
         child(include.find("plugin"),"commands",trajectory)
         child(include.find("plugin"),"trace",directory/f"{role}_trace.csv")
+    if aligned_collisions and zone in SOURCES:
+        # 只切换可视同源碰撞层。A09 的默认经签发场景仍保留原始碰撞配置。
+        from a10_geometry import refine_world
+        refine_world(world)
     path = directory/"camera_world.sdf"
     write_xml(tree,path)
     return path
@@ -172,10 +176,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zone", choices=START, default="z1")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--aligned-collisions", action="store_true")
     args = parser.parse_args()
     output=args.output.resolve()
     output.mkdir(parents=True,exist_ok=True)
-    build_world(args.zone,output)
+    build_world(args.zone,output,aligned_collisions=args.aligned_collisions)
 
 
 if __name__ == "__main__":

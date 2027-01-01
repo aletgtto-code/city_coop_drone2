@@ -4,9 +4,26 @@
 
 ---
 
-## A09 R01 双机机载 RGB-D、相机标定与遮挡
+## A10 R01 碰撞几何、余距与半步长复核
 
 **执行自测通过，待独立验收。**
+
+```bash
+cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a10_launch_all.sh
+```
+
+一次打开 Gazebo 与 RViz2。默认并排展示楼板底部的安全通过、余距不足和实体接触。窗口打开后输入 `y` 回车开始，`q` 或 `Ctrl+C` 退出。可追加 `--fixture moving_wheel` 或 `--fixture two_aircraft` 分别查看移动车轮和双机相向工况。
+
+- 四区逐件建立视觉与碰撞对应关系，重点面的对齐误差为 0 m。36 项用例分别用 0.01 s 和 0.005 s 物理步运行，共 72 条试验，24 次 DART 实体接触均命中。两种步长分类全部一致，首接触时刻最大差 0.01 s。
+- 安全组最小余距冗余约 0.16 m。余距不足组最小实际表面间距约 0.10 m，未发生实体接触。闭合速度最高 8.0 m/s，采样及连续扫掠均未发现整机穿过接触面的远侧。
+- 用新碰撞层重跑 A09 的 6 组世界，包括棋盘与 Z4 远端补测；198 项射线核查一致，16,588,800 个机载深度像素的有限值差与有效掩码差均为 0。
+- 改动包括 `world/collision_manifest.csv`、`scripts/a10_*`、`rviz/a10_contact.rviz`、`src/flight/{CMakeLists.txt,contact_probe.cc}`、共用入口和 A09 的碰撞层复测开关。方法与复现步骤见 [A10 说明](docs/methods/A10.md)。
+
+---
+
+## A09 R01 双机机载 RGB-D、相机标定与遮挡
+
+**独立验收通过，已推送 GitHub `main` 和 `step-A09-R01`。**
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a09_launch_all.sh

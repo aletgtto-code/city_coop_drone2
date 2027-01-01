@@ -8,6 +8,8 @@ duration=0
 profile=demo
 output=""
 zone=""
+fixture=""
+aligned_collisions=0
 evidence=0
 step=A08
 while (($#)); do
@@ -16,6 +18,8 @@ while (($#)); do
     --auto-start) auto=1; shift ;;
     --duration) duration="${2:?需要持续秒数}"; shift 2 ;;
     --camera-zone) zone="${2:?需要区号}"; step=A09; shift 2 ;;
+    --contact-fixture) fixture="${2:?需要夹具名称}"; step=A10; shift 2 ;;
+    --aligned-collisions) aligned_collisions=1; shift ;;
     --evidence) evidence=1; shift ;;
     --profile) profile="${2:?需要用例名称}"; shift 2 ;;
     --output) output="${2:?需要输出目录}"; shift 2 ;;
@@ -28,7 +32,7 @@ if [[ -z "$output" ]]; then
 else
   mkdir -p "$output"
   output="$(realpath "$output")"
-  [[ ! -e "$output/open_field.sdf" ]] || { echo "[$step] 请用新的证据目录 $output" >&2; exit 2; }
+  [[ ! -e "$output/open_field.sdf" && ! -e "$output/camera_world.sdf" && ! -e "$output/contact_world.sdf" ]] || { echo "[$step] 请用新的证据目录 $output" >&2; exit 2; }
 fi
 
 # 独立缓存只保存可重建的编译产物。并发时用文件锁保护首轮编译配置。
@@ -51,16 +55,26 @@ export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-$((20 + $$ % 70))}"
 printf '%s\n' "$IGN_PARTITION" >"$output/ign_partition"
 printf '%s\n' "$ROS_DOMAIN_ID" >"$output/ros_domain_id"
 printf '[%s] 本次运行记录 %s\n' "$step" "$output"
-# A09 复用经过验收的暂停与清理入口；只替换世界、桥接列表和 RViz 面板。
+# A09/A10 复用暂停与清理入口；各工具仅选择对应的世界、桥和 RViz 面板。
 world=subject2_a08_open
 world_file="$output/open_field.sdf"
 rviz_file="$project/rviz/a08_dual.rviz"
 image_bridges=()
-if [[ -n "$zone" ]]; then
+odom_bridges=("/L/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry"
+              "/H/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry")
+if [[ -n "$fixture" ]]; then
+  world=subject2_a10_contact
+  world_file="$output/contact_world.sdf"
+  rviz_file="$project/rviz/a10_contact.rviz"
+  odom_bridges=()
+  python3 "$project/scripts/a10_fixture.py" --fixture "$fixture" --output "$output"
+elif [[ -n "$zone" ]]; then
   world=subject2_a09_cameras
   world_file="$output/camera_world.sdf"
   rviz_file="$project/rviz/a09_cameras.rviz"
-  python3 "$project/scripts/a09_world.py" --zone "$zone" --output "$output"
+  camera_args=(--zone "$zone" --output "$output")
+  if ((aligned_collisions)); then camera_args+=(--aligned-collisions); fi
+  python3 "$project/scripts/a09_world.py" "${camera_args[@]}"
   for role in L H; do
     image_bridges+=("/$role/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image"
                     "/$role/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image"
@@ -156,10 +170,12 @@ done
 ((ready)) || { cat "$output/gazebo.log" >&2; exit 1; }
 start bridge /opt/ros/humble/lib/ros_gz_bridge/parameter_bridge \
   "/world/$world/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
-  "/L/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry" \
-  "/H/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry" \
-  "${image_bridges[@]}" --ros-args -r "/world/$world/clock:=/clock"
-if [[ -n "$zone" ]]; then
+  "${odom_bridges[@]}" "${image_bridges[@]}" --ros-args -r "/world/$world/clock:=/clock"
+if [[ -n "$fixture" ]]; then
+  if ((!headless)); then
+    start viz python3 "$project/scripts/a10_viz.py" "$output" --ros-args -p use_sim_time:=true
+  fi
+elif [[ -n "$zone" ]]; then
   start viz python3 "$project/scripts/a09_sync.py" "$zone" "$output" "$evidence" --ros-args -p use_sim_time:=true
 elif ((!headless)); then
   start viz python3 "$project/scripts/a08_viz.py" --ros-args -p use_sim_time:=true

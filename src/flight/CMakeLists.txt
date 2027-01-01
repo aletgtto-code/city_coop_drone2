@@ -16,3 +16,10 @@ target_compile_features(subject2_traffic_fixture PRIVATE cxx_std_17)
 target_compile_options(subject2_traffic_fixture PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(subject2_traffic_fixture PRIVATE ignition-gazebo6::ignition-gazebo6
   ignition-plugin1::register)
+
+# A10 隔离夹具读 DART 的真实接触，不参与双机巡航控制。
+add_library(subject2_contact_probe SHARED contact_probe.cc)
+target_compile_features(subject2_contact_probe PRIVATE cxx_std_17)
+target_compile_options(subject2_contact_probe PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(subject2_contact_probe PRIVATE ignition-gazebo6::ignition-gazebo6
+  ignition-plugin1::register)

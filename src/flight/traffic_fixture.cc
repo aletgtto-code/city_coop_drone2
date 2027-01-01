@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -11,6 +12,7 @@
 
 #include <ignition/gazebo/Model.hh>
 #include <ignition/gazebo/System.hh>
+#include <ignition/gazebo/Util.hh>
 #include <ignition/math/Pose3.hh>
 #include <ignition/plugin/Register.hh>
 
@@ -34,8 +36,26 @@ public:
   {
     // 同一 CSV 曲线可在有界面和无头环境中重放，时间是仿真秒。
     model = sim::Model(entity);
-    const auto path = sdf->Get<std::string>("trajectory");
+    const auto source = sdf->Get<std::string>("trajectory");
+    auto path = std::filesystem::path(source);
+    // A12 的冻结世界以 Gazebo 资源根引用 CSV，可脱离原打包机器加载。
+    constexpr auto modelPrefix = "model://";
+    if (source.rfind(modelPrefix, 0) == 0)
+    {
+      const auto local = source.substr(std::char_traits<char>::length(modelPrefix));
+      for (const auto &root : sim::resourcePaths())
+      {
+        const auto candidate = std::filesystem::path(root) / local;
+        if (std::filesystem::is_regular_file(candidate))
+        {
+          path = candidate;
+          break;
+        }
+      }
+    }
     std::ifstream stream(path);
+    if (!stream)
+      throw std::runtime_error("unable to open traffic trajectory " + source);
     std::string row;
     std::getline(stream, row);
     while (std::getline(stream, row))
@@ -46,12 +66,12 @@ public:
       double x, y, z;
       if (!(values >> sample.time >> x >> y >> z >> sample.yaw) ||
           (!samples.empty() && sample.time <= samples.back().time))
-        throw std::runtime_error("invalid A09 traffic trajectory " + path);
+        throw std::runtime_error("invalid traffic trajectory " + source);
       sample.xyz.Set(x, y, z);
       samples.push_back(sample);
     }
     if (samples.size() < 2)
-      throw std::runtime_error("empty A09 traffic trajectory " + path);
+      throw std::runtime_error("empty traffic trajectory " + source);
   }
 
   void PreUpdate(const sim::UpdateInfo &info, sim::EntityComponentManager &ecm) override

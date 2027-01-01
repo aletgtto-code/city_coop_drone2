@@ -1,0 +1,10 @@
+# A12 开发弧段，坐标沿 L5 方向。B01 在圆滑后复核各窗口投影。
+route: L5_urban_combo_01
+metric: horizontal_polyline_m
+sections:
+  - {id: south_east, arc_m: [0, 66], entry: [14, 24], exit: [80, 24], deadline: [41.8, 24], conflict: Z1, recovery: [75, 24]}
+  - {id: middle_north, arc_m: [66, 102], entry: [80, 24], exit: [80, 60], deadline: [80, 45.5], conflict: Z3, recovery: [80, 59]}
+  - {id: branch_east, arc_m: [102, 158], entry: [80, 60], exit: [136, 60], deadline: [80, 59], conflict: P1, recovery: [112, 60]}
+  - {id: grade_north, arc_m: [158, 194], entry: [136, 60], exit: [136, 96], deadline: [136, 91], conflict: east_corner, recovery: [136, 96]}
+  - {id: north_west, arc_m: [194, 306], entry: [136, 96], exit: [24, 96], deadline: [106, 96], conflict: Z4, recovery: [75, 96]}
+  - {id: west_south, arc_m: [306, 370], entry: [24, 96], exit: [24, 32], deadline: [24, 84], conflict: Z2, recovery: [24, 39.8]}

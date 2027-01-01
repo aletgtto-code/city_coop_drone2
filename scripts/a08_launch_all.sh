@@ -9,6 +9,7 @@ profile=demo
 output=""
 zone=""
 witness=""
+release_task=""
 witness_cameras=0
 fixture=""
 aligned_collisions=0
@@ -21,6 +22,7 @@ while (($#)); do
     --duration) duration="${2:?需要持续秒数}"; shift 2 ;;
     --camera-zone) zone="${2:?需要区号}"; step=A09; shift 2 ;;
     --witness-case) witness="${2:?需要 A11 案例名称}"; step=A11; shift 2 ;;
+    --release-task) release_task="${2:?需要 A12 任务名称}"; step=A12; shift 2 ;;
     --contact-fixture) fixture="${2:?需要夹具名称}"; step=A10; shift 2 ;;
     --aligned-collisions) aligned_collisions=1; shift ;;
     --evidence) evidence=1; shift ;;
@@ -65,7 +67,16 @@ rviz_file="$project/rviz/a08_dual.rviz"
 image_bridges=()
 odom_bridges=("/L/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry"
               "/H/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry")
-if [[ -n "$witness" ]]; then
+if [[ -n "$release_task" ]]; then
+  world=subject2_a12_v1
+  world_file="$output/witness_world.sdf"
+  rviz_file="$project/rviz/a09_cameras.rviz"
+  witness_cameras=1
+  release_args=(--task "$release_task" --output "$output")
+  if ((headless)); then release_args+=(--camera-rate 1.35); fi
+  if ((evidence)) && [[ "$release_task" == full ]]; then release_args+=(--overview-video); fi
+  python3 "$project/scripts/a12_release.py" "${release_args[@]}"
+elif [[ -n "$witness" ]]; then
   world=subject2_a11_witness
   world_file="$output/witness_world.sdf"
   rviz_file="$project/rviz/a09_cameras.rviz"
@@ -74,12 +85,6 @@ if [[ -n "$witness" ]]; then
     witness_cameras=1
     witness_args+=(--cameras)
     if ((headless)); then witness_args+=(--camera-rate 1.50); fi
-    for role in L H; do
-      image_bridges+=("/$role/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image"
-                      "/$role/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image"
-                      "/$role/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo")
-    done
-    image_bridges+=("/a09/overview@sensor_msgs/msg/Image[ignition.msgs.Image")
   fi
   python3 "$project/scripts/a11_world.py" "${witness_args[@]}"
 elif [[ -n "$fixture" ]]; then
@@ -95,14 +100,17 @@ elif [[ -n "$zone" ]]; then
   camera_args=(--zone "$zone" --output "$output")
   if ((aligned_collisions)); then camera_args+=(--aligned-collisions); fi
   python3 "$project/scripts/a09_world.py" "${camera_args[@]}"
+else
+  python3 "$project/scripts/a08_world.py" --profile "$profile" --output "$output"
+fi
+if [[ -n "$zone" ]] || ((witness_cameras)); then
+  # 双机 RGB-D 和独立全景共用 A09 的桥和时间戳同步。
   for role in L H; do
     image_bridges+=("/$role/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image"
                     "/$role/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image"
                     "/$role/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo")
   done
   image_bridges+=("/a09/overview@sensor_msgs/msg/Image[ignition.msgs.Image")
-else
-  python3 "$project/scripts/a08_world.py" --profile "$profile" --output "$output"
 fi
 
 # 每个子系统有自己的进程组，只回收本次启动的 Gazebo、桥、RViz 和诊断进程。
@@ -194,7 +202,7 @@ start bridge /opt/ros/humble/lib/ros_gz_bridge/parameter_bridge \
   "/world/$world/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
   "${odom_bridges[@]}" "${image_bridges[@]}" --ros-args -r "/world/$world/clock:=/clock"
 if ((witness_cameras)); then
-  start viz python3 "$project/scripts/a09_sync.py" "$witness" "$output" "$evidence" --ros-args -p use_sim_time:=true
+  start viz python3 "$project/scripts/a09_sync.py" "${release_task:-$witness}" "$output" "$evidence" --ros-args -p use_sim_time:=true
 elif [[ -n "$fixture" ]]; then
   if ((!headless)); then
     start viz python3 "$project/scripts/a10_viz.py" "$output" --ros-args -p use_sim_time:=true

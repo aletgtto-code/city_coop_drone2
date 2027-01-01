@@ -1,0 +1,39 @@
+# A12 五档同一父世界。弧段是 L5 锚线的平面米数，第三档有两个任务键。
+# 编排读取本文件，帧流和策略输入均不包含任务开关或事件时刻。
+version: v1
+parent: world/releases/v1/city.sdf
+route: L5_urban_combo_01
+split: dev
+development_seed: 5001
+holdout_routes: excluded
+full_learning: locked
+default_geometry: frozen_city
+nearby_geometry: retain_all_static
+tasks:
+  clear:
+    tier: 1
+    arc_m: [0, 24]
+    geometry: clear_variant
+    events: []
+  z1:
+    tier: 2
+    arc_m: [12, 66]
+    events: []
+  z2:
+    tier: 3
+    arc_m: [366, 319]
+    events: []
+  z4:
+    tier: 3
+    arc_m: [291, 207]
+    events: []
+  z3:
+    tier: 4
+    arc_m: [80, 117]
+    events: [traffic_vehicle]
+  full:
+    tier: 5
+    arc_m: [0, 370]
+    events: [ped_cross, ped_pause, traffic_vehicle]
+# 先跨遍五档，再换序重跑。每次重置回收上一世界和桥的全部进程组。
+reset_sequence: [clear, z1, z2, z3, z4, full, z3, clear, z4, z1, z2, full]

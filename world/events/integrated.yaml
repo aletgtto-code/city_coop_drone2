@@ -1,0 +1,18 @@
+# A12 外生事件时钟。时间为本回合 Gazebo 仿真秒，局部曲线结束后保持终态。
+source: world/events/traffic.yaml
+local_span_s: [0.0, 20.0]
+Z3:
+  actors: [ped_cross, ped_pause, traffic_vehicle]
+  full_offset_s: 72.85
+  single_offset_s: 0.0
+  trigger: fixed_sim_clock
+  end_state: hold_last_pose
+Z4:
+  demand_points_enu_m:
+    P1: [104.0, 60.0, 1.0]
+    P2: [108.0, 96.0, 1.5]
+  observation_windows_full_s:
+    P1: [55.4, 57.4]
+    P2: [106.0, 108.0]
+  trigger: scheduled_observation_window
+  scene_marker: absent

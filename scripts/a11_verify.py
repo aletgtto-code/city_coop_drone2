@@ -206,10 +206,12 @@ def blocked_proof(case,raw):
                 status="PASS" if raw["y"].max()<57.0 else "FAIL")
 
 
-def check_case(directory,key):
-    spec=CASES[key]
+def check_case(directory,key,*,reference=None,events=None):
+    # A12 用同一验收计算核对冻结父世界中的相同受限航迹。
+    spec=CASES[key] if key in CASES else {}
     meta=json.loads((directory/"mission.json").read_text())
-    refs=references(key)
+    refs=references(key) if reference is None else reference
+    active_events=spec.get("events",[]) if events is None else events
     obs=boxes(directory/"witness_world.sdf")
     raw={role:trace(directory,role) for role in ("L","H")}
     assert np.array_equal(raw["L"]["t"],raw["H"]["t"]),key
@@ -241,7 +243,7 @@ def check_case(directory,key):
         drift=np.linalg.norm(pos-desire,axis=1)
         end=float(np.linalg.norm(pos[-1]-desire[-1]))
         static,rel,govern,fail=measure_static(rows,obs,role)
-        dynamic,which=dynamic_distance(rows,spec.get("events",[]),meta["traffic_offset_s"])
+        dynamic,which=dynamic_distance(rows,active_events,meta["traffic_offset_s"])
         contacts=(directory/f"{role}_contacts.csv").read_text().splitlines()
         max_xy=float(np.max(np.linalg.norm(v[:,:2],axis=1)))
         max_z=float(np.max(abs(v[:,2])))

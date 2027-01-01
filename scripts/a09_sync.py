@@ -45,8 +45,13 @@ class Sync(Node):
         super().__init__("a09_camera_sync")
         # A11/A12 使用裁判清单登记的采证时刻，沿用 A09 每帧严格同刻的逻辑。
         mission=folder/"mission.json"
+        self.video_clock = None
         if mission.is_file():
-            timestamps=json.loads(mission.read_text())["camera_samples_s"]
+            metadata = json.loads(mission.read_text())
+            timestamps = metadata["camera_samples_s"]
+            if evidence and metadata.get("overview_video"):
+                self.video_clock = (folder/"video_stamps.csv").open("w")
+                self.video_clock.write("stamp_ns\n")
         else:
             timestamps=SAMPLES[zone]
         self.samples={round(seconds*1e9) for seconds in timestamps}
@@ -101,6 +106,8 @@ class Sync(Node):
                 self.report.writerow((stamp,"incomplete","",len(batch)))
         for writer in self.writers.values():
             writer.release()
+        if self.video_clock:
+            self.video_clock.close()
         self.frames_log.close()
 
     def receive(self,key,msg):
@@ -161,18 +168,27 @@ class Sync(Node):
         self.report.writerow((stamp,"paired",f"{delay:.3f}",len(batch)))
         self.frames_log.flush()
         if self.evidence:
+            # 全街录屏以同一组真实 L/H 与远景帧输出三路原视频和逐帧时标。
+            if self.video_clock and ("","overview") not in batch:
+                return
             for role in ROLES:
-                rgb = batch[role,"rgb"][0]
-                if role not in self.writers:
-                    path = self.folder/f"{role}_flight.mp4"
-                    self.writers[role] = cv2.VideoWriter(str(path),cv2.VideoWriter_fourcc(*"mp4v"),
-                                                        CAMERAS["update_hz"],(rgb.width,rgb.height))
-                pixels = image_array(rgb,np.uint8,3)
-                self.writers[role].write(cv2.cvtColor(pixels,cv2.COLOR_RGB2BGR) if rgb.encoding=="rgb8" else pixels)
+                self.video_frame(role,batch[role,"rgb"][0])
+            if self.video_clock:
+                self.video_frame("overview",batch["","overview"][0])
+                self.video_clock.write(f"{stamp}\n")
             nominal = min(self.samples, default=math.inf)
             if nominal <= stamp <= nominal+600_000_000 and ("","overview") in batch:
                 self.samples.remove(nominal)
                 self.write_evidence(stamp,batch,nominal)
+
+    def video_frame(self,name,rgb):
+        """保留原 RGB 采样分辨率，编码器按传感器频率写帧。"""
+        if name not in self.writers:
+            path = self.folder/f"{name}_flight.mp4"
+            self.writers[name] = cv2.VideoWriter(str(path),cv2.VideoWriter_fourcc(*"mp4v"),
+                                                 CAMERAS["update_hz"],(rgb.width,rgb.height))
+        pixels = image_array(rgb,np.uint8,3)
+        self.writers[name].write(cv2.cvtColor(pixels,cv2.COLOR_RGB2BGR) if rgb.encoding=="rgb8" else pixels)
 
     def publish_depth_preview(self,role,depth):
         """RViz 显示专用图。无返回涂深灰，0.15–40 m 固定色标；原深度保持浮点。"""

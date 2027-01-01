@@ -16,6 +16,8 @@
 #include <ignition/gazebo/System.hh>
 #include <ignition/gazebo/Util.hh>
 #include <ignition/gazebo/components/JointVelocityCmd.hh>
+#include <ignition/gazebo/components/Collision.hh>
+#include <ignition/gazebo/components/ContactSensorData.hh>
 #include <ignition/math/Quaternion.hh>
 #include <ignition/msgs/odometry.pb.h>
 #include <ignition/msgs/stringmsg.pb.h>
@@ -36,6 +38,14 @@ struct Command
   double time{-1};
   Vec velocity{};
   double yawRate{0};
+};
+
+// A11 验收轨迹的时间、ENU 位置和速度前馈；与 A08 基线指令接口独立。
+struct ReferencePoint
+{
+  double time;
+  Vec position, velocity;
+  double yaw;
 };
 
 class FlightSystem final : public sim::System,
@@ -81,6 +91,27 @@ public:
     const auto commandsFile = sdf->Get<std::string>("commands", "").first;
     if (!commandsFile.empty())
       LoadCommands(commandsFile);
+    const auto pathFile = sdf->Get<std::string>("reference_path", "").first;
+    if (!pathFile.empty())
+    {
+      if (!commandsFile.empty())
+        throw std::runtime_error("choose either commands or reference_path");
+      LoadPath(pathFile);
+    }
+    const auto contactFile = sdf->Get<std::string>("contact_log", "").first;
+    if (!contactFile.empty())
+    {
+      // 独立验收记录真实接触对，不改变控制或状态话题。
+      contactLog.open(contactFile);
+      if (!contactLog)
+        throw std::runtime_error("cannot open contact log: " + contactFile);
+      contactLog << "t,body_collision,other_collision\n";
+      contactLog << std::fixed << std::setprecision(8);
+      collisionIds = ecm.ChildrenByComponents(body.Entity(), sim::components::Collision());
+      for (const auto id : collisionIds)
+        if (!ecm.Component<sim::components::ContactSensorData>(id))
+          ecm.CreateComponent(id, sim::components::ContactSensorData());
+    }
     const auto traceFile = sdf->Get<std::string>("trace", "").first;
     if (!traceFile.empty())
     {
@@ -120,14 +151,18 @@ public:
     }
     const double dt = Seconds(info.dt);
     const double start = t - dt;
-    const Quat attitude = sim::worldPose(body.Entity(), ecm).Rot();
+    const auto transform = sim::worldPose(body.Entity(), ecm);
+    const Quat attitude = transform.Rot();
     const Vec velocity = body.WorldLinearVelocity(ecm).value_or(Vec::Zero);
     const Vec omega = attitude.RotateVectorReverse(body.WorldAngularVelocity(ecm).value_or(Vec::Zero));
 
     // 100 Hz 内环与 10/5 Hz 决策解耦。FLU 速度绕偏航转至 ENU，升降仍沿世界 z。
     if (start + 1e-8 >= nextDecision)
     {
-      SelectCommand(start);
+      if (path.empty())
+        SelectCommand(start);
+      else
+        FollowPath(start, transform.Pos(), attitude.Yaw());
       nextDecision = start + decisionPeriod;
     }
     targetYaw = std::remainder(targetYaw + std::clamp(command.yawRate, -maxYaw, maxYaw) * dt,
@@ -201,6 +236,14 @@ public:
       trace << spinRate << '\n';
       if (info.iterations % 20 == 0)
         trace.flush();
+    }
+    for (const auto id : collisionIds)
+    {
+      const auto component = ecm.Component<sim::components::ContactSensorData>(id);
+      if (!component)
+        continue;
+      for (const auto &pair : component->Data().contact())
+        contactLog << t << ',' << pair.collision1().name() << ',' << pair.collision2().name() << std::endl;
     }
     if (info.iterations % 5 != 0)
       return;
@@ -284,6 +327,47 @@ private:
       script.push_back({t, {x, y, z}, yaw});
       previous = t;
     }
+  }
+
+  void LoadPath(const std::string &filename)
+  {
+    // 以真实仿真秒为索引，所有位置、速度、航向均在 ENU 中定义。
+    std::ifstream input(filename);
+    std::string line;
+    std::getline(input, line);
+    for (double previous = -1; std::getline(input, line);)
+    {
+      std::replace(line.begin(), line.end(), ',', ' ');
+      std::istringstream values(line);
+      std::array<double, 8> item;
+      for (auto &number : item)
+        if (!(values >> number) || !std::isfinite(number))
+          throw std::runtime_error("bad reference sample " + filename);
+      if (item[0] <= previous || item[0] < 0)
+        throw std::runtime_error("unsorted reference " + filename);
+      path.push_back({item[0], {item[1],item[2],item[3]}, {item[4],item[5],item[6]}, item[7]});
+      previous = item[0];
+    }
+    if (path.size() < 2 || path.front().time != 0.0)
+      throw std::runtime_error("missing reference samples " + filename);
+  }
+
+  void FollowPath(double time, const Vec &position, double yaw)
+  {
+    // 由实际位置偏差形成 FLU 速度指令，继续通过 A08 限幅、姿态和 DART 积分。
+    const auto next = std::upper_bound(path.begin(), path.end(), time,
+        [](double t, const ReferencePoint &p) { return t < p.time; });
+    const auto &b = next == path.end() ? path.back() : *next;
+    const auto &a = next == path.end() ? path[path.size()-2] : *(next-1);
+    const auto u = std::clamp((time-a.time)/(b.time-a.time),0.0,1.0);
+    const auto aim = a.position + (b.position-a.position)*u;
+    const auto feed = a.velocity + (b.velocity-a.velocity)*u;
+    const auto wrap = [](double angle) { return std::remainder(angle, 2*std::acos(-1)); };
+    const auto setYaw = a.yaw + wrap(b.yaw-a.yaw)*u;
+    const Quat heading(0, 0, yaw);
+    const Vec corrected = feed + (aim-position)*1.25;
+    command = {time, heading.RotateVectorReverse(corrected), wrap(setYaw-targetYaw)/decisionPeriod};
+    source = "reference";
   }
 
   void Receive(const ignition::msgs::Twist &message)
@@ -370,7 +454,9 @@ private:
   ignition::transport::Node::Publisher statePub, epochPub;
   std::mutex inboxMutex;
   std::vector<Command> inbox, script;
-  std::ofstream trace;
+  std::vector<ReferencePoint> path;
+  std::ofstream trace, contactLog;
+  std::vector<sim::Entity> collisionIds;
   std::string role, source{"hold"}, commandEpoch;
   Command command;
   Vec reference, previousVelocity, torque, maxTorque, vehicleCenter;

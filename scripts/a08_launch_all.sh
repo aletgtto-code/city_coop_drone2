@@ -8,6 +8,8 @@ duration=0
 profile=demo
 output=""
 zone=""
+witness=""
+witness_cameras=0
 fixture=""
 aligned_collisions=0
 evidence=0
@@ -18,6 +20,7 @@ while (($#)); do
     --auto-start) auto=1; shift ;;
     --duration) duration="${2:?需要持续秒数}"; shift 2 ;;
     --camera-zone) zone="${2:?需要区号}"; step=A09; shift 2 ;;
+    --witness-case) witness="${2:?需要 A11 案例名称}"; step=A11; shift 2 ;;
     --contact-fixture) fixture="${2:?需要夹具名称}"; step=A10; shift 2 ;;
     --aligned-collisions) aligned_collisions=1; shift ;;
     --evidence) evidence=1; shift ;;
@@ -32,7 +35,7 @@ if [[ -z "$output" ]]; then
 else
   mkdir -p "$output"
   output="$(realpath "$output")"
-  [[ ! -e "$output/open_field.sdf" && ! -e "$output/camera_world.sdf" && ! -e "$output/contact_world.sdf" ]] || { echo "[$step] 请用新的证据目录 $output" >&2; exit 2; }
+  [[ ! -e "$output/open_field.sdf" && ! -e "$output/camera_world.sdf" && ! -e "$output/contact_world.sdf" && ! -e "$output/witness_world.sdf" ]] || { echo "[$step] 请用新的证据目录 $output" >&2; exit 2; }
 fi
 
 # 独立缓存只保存可重建的编译产物。并发时用文件锁保护首轮编译配置。
@@ -62,7 +65,24 @@ rviz_file="$project/rviz/a08_dual.rviz"
 image_bridges=()
 odom_bridges=("/L/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry"
               "/H/odom@nav_msgs/msg/Odometry[ignition.msgs.Odometry")
-if [[ -n "$fixture" ]]; then
+if [[ -n "$witness" ]]; then
+  world=subject2_a11_witness
+  world_file="$output/witness_world.sdf"
+  rviz_file="$project/rviz/a09_cameras.rviz"
+  witness_args=(--case "$witness" --output "$output")
+  if ((!headless || evidence)); then
+    witness_cameras=1
+    witness_args+=(--cameras)
+    if ((headless)); then witness_args+=(--camera-rate 1.50); fi
+    for role in L H; do
+      image_bridges+=("/$role/camera/image@sensor_msgs/msg/Image[ignition.msgs.Image"
+                      "/$role/camera/depth_image@sensor_msgs/msg/Image[ignition.msgs.Image"
+                      "/$role/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo")
+    done
+    image_bridges+=("/a09/overview@sensor_msgs/msg/Image[ignition.msgs.Image")
+  fi
+  python3 "$project/scripts/a11_world.py" "${witness_args[@]}"
+elif [[ -n "$fixture" ]]; then
   world=subject2_a10_contact
   world_file="$output/contact_world.sdf"
   rviz_file="$project/rviz/a10_contact.rviz"
@@ -108,7 +128,9 @@ record_gazebo_children() {
 }
 cleanup() {
   local status=$?
-  trap - EXIT INT TERM
+  # 清理期间重复按键不能打断已开始的进程组回收。
+  trap - EXIT
+  trap '' INT TERM
   if (("${#roots[@]}")); then record_gazebo_children "${roots[0]}"; fi
   local defer_root=0
   for ((i=${#groups[@]}-1; i>=1; --i)); do
@@ -153,7 +175,7 @@ control="/world/$world/control"
 gz_args=(gazebo -v 2)
 if ((headless)); then
   gz_args+=(-s)
-  if [[ -n "$zone" ]]; then gz_args+=(--headless-rendering); fi
+  if [[ -n "$zone" ]] || ((witness_cameras)); then gz_args+=(--headless-rendering); fi
 fi
 start gazebo ign "${gz_args[@]}" "$world_file"
 gazebo_pid="${roots[0]}"
@@ -171,7 +193,9 @@ done
 start bridge /opt/ros/humble/lib/ros_gz_bridge/parameter_bridge \
   "/world/$world/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
   "${odom_bridges[@]}" "${image_bridges[@]}" --ros-args -r "/world/$world/clock:=/clock"
-if [[ -n "$fixture" ]]; then
+if ((witness_cameras)); then
+  start viz python3 "$project/scripts/a09_sync.py" "$witness" "$output" "$evidence" --ros-args -p use_sim_time:=true
+elif [[ -n "$fixture" ]]; then
   if ((!headless)); then
     start viz python3 "$project/scripts/a10_viz.py" "$output" --ros-args -p use_sim_time:=true
   fi
@@ -183,7 +207,7 @@ fi
 if ((!headless)); then
   start rviz rviz2 -d "$rviz_file" --ros-args -p use_sim_time:=true
   sleep 2
-elif [[ -n "$zone" ]]; then
+elif [[ -n "$zone" ]] || ((witness_cameras)); then
   sleep 1
 fi
 for p in "${roots[@]}"; do
@@ -209,7 +233,7 @@ echo "[$step] 仿真已开始。输入 q 或按 Ctrl+C 退出。"
 deadline=$((SECONDS+duration))
 while kill -0 "$gazebo_pid" 2>/dev/null; do
   if ((duration && SECONDS >= deadline)); then exit 0; fi
-  if [[ -n "$zone" ]]; then
+  if [[ -n "$zone" ]] || ((witness_cameras)); then
     for p in "${roots[@]:1}"; do
       kill -0 "$p" 2>/dev/null || { echo "[$step] 子系统异常退出，请查 $output" >&2; exit 1; }
     done

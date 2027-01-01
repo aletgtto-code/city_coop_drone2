@@ -43,7 +43,13 @@ def image_array(msg, dtype, channels):
 class Sync(Node):
     def __init__(self, zone, folder, evidence):
         super().__init__("a09_camera_sync")
-        self.samples = {round(seconds*1e9) for seconds in SAMPLES[zone]}
+        # A11/A12 使用裁判清单登记的采证时刻，沿用 A09 每帧严格同刻的逻辑。
+        mission=folder/"mission.json"
+        if mission.is_file():
+            timestamps=json.loads(mission.read_text())["camera_samples_s"]
+        else:
+            timestamps=SAMPLES[zone]
+        self.samples={round(seconds*1e9) for seconds in timestamps}
         self.period = int(1e9/CAMERAS["update_hz"])
         self.last_odom_stamp = 0
         self.maximum_wait_ns = 500_000_000

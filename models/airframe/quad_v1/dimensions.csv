@@ -1,0 +1,9 @@
+part,reference_m,model_m,relative_error,source,note
+motor_diagonal,0.4388,0.43880947676639803,2.1597006376605776e-05,DJI,展开后对角电机轴距
+propeller_diameter,0.27432,0.27432,0.0,DJI,10.8 inch
+length_without_props,0.307,0.3005,0.021172638436482094,DJI,外形长度按机尾至镜片前缘
+width_without_props,0.3875,0.38747000000000004,7.741935483862594e-05,DJI,电机外边缘
+height_without_props,0.1495,0.156,0.04347826086956519,DJI,机脚及桨毂
+arm_attachment_to_axis,,0.1557937072702232,,估算,未独立实测
+foot_lowest,,-0.085,,估算,相对机体原点
+gimbal_lowest,,-0.079,,估算,相对机体原点

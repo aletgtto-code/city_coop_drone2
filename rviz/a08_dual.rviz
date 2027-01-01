@@ -1,0 +1,41 @@
+# 双机机体、ENU 轨迹与包络。左右停靠窗预置，俯视与侧视使用诊断投影。
+Panels:
+  - {Class: rviz_common/Displays, Name: Displays, Help Height: 78}
+  - {Class: rviz_common/Views, Name: Views}
+  - {Class: rviz_common/Time, Name: Time, Experimental: false, SyncMode: 0}
+  - {Class: rviz_common/Selection, Name: Selection}
+  - {Class: rviz_common/Tool Properties, Name: Tool Properties}
+Visualization Manager:
+  Class: ""
+  Displays:
+    - {Class: rviz_default_plugins/Grid, Name: ENU grid (1 m), Enabled: true, Cell Size: 1, Plane Cell Count: 44, Color: '105; 116; 128', Offset: {X: 23, Y: 24, Z: 0}}
+    - {Class: rviz_default_plugins/TF, Name: Body and mount TF, Enabled: true, Show Arrows: false, Show Axes: true, Show Names: false, Marker Scale: 0.45}
+    - {Class: rviz_default_plugins/MarkerArray, Name: "L / H, tracks, envelope and speed", Enabled: true, Topic: {Value: /a08/markers, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/Image, Name: Top / ENU, Enabled: true, Topic: {Value: /a08/viz/top, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/Image, Name: Side / altitude, Enabled: true, Topic: {Value: /a08/viz/side, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+  Enabled: true
+  Global Options: {Background Color: '31; 38; 48', Fixed Frame: world, Frame Rate: 30}
+  Name: root
+  Tools: [{Class: rviz_default_plugins/Interact}, {Class: rviz_default_plugins/MoveCamera}, {Class: rviz_default_plugins/Select}, {Class: rviz_default_plugins/FocusCamera}]
+  Transformation: {Current: {Class: rviz_default_plugins/TF}}
+  Value: true
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Distance: 36.0, Focal Point: {X: 17.0, Y: 24.0, Z: 10.0}, Name: Current View, Near Clip Distance: 0.05, Pitch: 0.21, Target Frame: <Fixed Frame>, Value: Orbit (rviz_default_plugins), Yaw: -1.3}
+    Saved:
+      - {Class: rviz_default_plugins/Orbit, Distance: 2.4, Focal Point: {X: 0, Y: 0, Z: 0}, Name: L close-up, Near Clip Distance: 0.02, Pitch: 0.35, Target Frame: L/body, Yaw: -1.1}
+      - {Class: rviz_default_plugins/Orbit, Distance: 2.4, Focal Point: {X: 0, Y: 0, Z: 0}, Name: H close-up, Near Clip Distance: 0.02, Pitch: 0.35, Target Frame: H/body, Yaw: -1.1}
+Window Geometry:
+  Displays: {collapsed: false}
+  Selection: {collapsed: false}
+  Tool Properties: {collapsed: false}
+  Time: {collapsed: false}
+  Views: {collapsed: false}
+  Top / ENU: {collapsed: false}
+  Side / altitude: {collapsed: false}
+  Hide Left Dock: false
+  Hide Right Dock: false
+  Height: 970
+  Width: 1480
+  X: 30
+  Y: 36
+  QMainWindow State: 000000ff00000000fd0000000300000000000000fc0000037cfc0200000003fb000000100044006900730070006c0061007900730100000000000002310000002b00fffffffb0000001200530065006c0065006300740069006f006e0100000237000000a40000002b00fffffffb0000001e0054006f006f006c002000500072006f007000650072007400690065007301000002e10000009b0000002b00ffffff00000001000001840000037cfc0200000003fb000000120054006f00700020002f00200045004e00550100000000000001420000002b00fffffffb0000001e00530069006400650020002f00200061006c0074006900740075006400650100000148000001420000002b00fffffffb0000000a005600690065007700730100000290000000ec0000002b00ffffff00000003000005c800000048fc0200000001fb0000000800540069006d00650100000382000000480000002b00ffffff0000033c0000037c00000004000000040000000800000008fc00000000

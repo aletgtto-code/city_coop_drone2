@@ -1,0 +1,57 @@
+schema_version: '1.0'
+step: A06
+zone_id: Z3_TRAFFIC
+seed: 20270106
+dt_s: 0.1
+duration_s: 20.0
+fork_time_s: 6.0
+safe_pass_window_s:
+- 15.2
+- 20.0
+intersection_obs_zone:
+  x_min: 74.0
+  x_max: 86.0
+  y_min: 52.0
+  y_max: 68.0
+ground_contact_planes_m:
+  road_surface_z: 0.08
+  sidewalk_z: 0.18
+events:
+  PED_CROSS:
+    type: pedestrian_crosswalk
+    desc: 斑马线行人平滑横穿，t=6.2s 起步，t=15.2s 清空路面
+  PED_PAUSE_TURN:
+    type: pedestrian_pause_and_return
+    desc: 行人步入边缘、10-12s 暂停观望并平滑转身折返人行道
+  VEH_MERGE_OUT:
+    type: vehicle_branch_merge
+    desc: 轿车在遮挡楼后静止至 t_fork=6.0s，随后平滑左转并入北行车道，14.5s 后清空路口
+  CTRL_EMPTY:
+    type: empty_control_same_init
+    desc: 与入侵组共享初态与种子，t<6.0s 观测画面完全相同，t>=6.0s 无入侵
+track_stats:
+  PED_CROSS:
+    max_speed_mps: 2.404
+    max_accel_mps2: 0.77
+    max_yaw_rate_rps: 0.0
+    max_step_jump_m: 0.2404
+    in_obs_before_fork: false
+    first_entry_obs_s: null
+    exit_obs_s: null
+  PED_PAUSE_TURN:
+    max_speed_mps: 1.681
+    max_accel_mps2: 1.255
+    max_yaw_rate_rps: 2.926
+    max_step_jump_m: 0.1681
+    in_obs_before_fork: false
+    first_entry_obs_s: null
+    exit_obs_s: null
+  VEH_MERGE_OUT:
+    max_speed_mps: 4.882
+    max_accel_mps2: 1.667
+    max_yaw_rate_rps: 1.374
+    max_step_jump_m: 0.4882
+    in_obs_before_fork: false
+    first_entry_obs_s: 9.3
+    exit_obs_s: 11.9
+deterministic_sha256: ebbe5dba141d0a915b583533d83a2ab3750fde561cc905596ca640742cd27497

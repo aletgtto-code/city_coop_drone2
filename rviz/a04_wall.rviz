@@ -1,0 +1,155 @@
+# ==============================================================================
+# 文件名称：rviz/a04_wall.rviz
+# 所属步骤：A04（场景一，断墙、倾斜墙体与高大碎石路障）
+# 功能说明：
+#   预配置全窗口 RViz2 布局（use_sim_time:=true）：展开 Displays/Selection/
+#   Tool Properties/Views/Time 全部 5 个面板，并嵌入 L 墙前受阻视角与 H 换位后可见
+#   视角两路实时 Ignition Gazebo Ogre2 RGB 图像面板。
+# ==============================================================================
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 78
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /L_Front_Blocked1
+        - /H_Shifted_Visible1
+      Splitter Ratio: 0.5
+    Tree Height: 380
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Tool Properties
+    Expanded:
+      - /2D Goal Pose1
+      - /Publish Point1
+    Name: Tool Properties
+    Splitter Ratio: 0.58
+  - Class: rviz_common/Views
+    Expanded:
+      - /Current View1
+    Name: Views
+    Splitter Ratio: 0.5
+  - Class: rviz_common/Time
+    Experimental: false
+    Name: Time
+    SyncMode: 0
+    SyncSource: ""
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.35
+      Cell Size: 2
+      Class: rviz_default_plugins/Grid
+      Color: 150; 155; 165
+      Enabled: true
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Name: ENU_Grid_2m
+      Normal Cell Count: 0
+      Offset:
+        X: 55
+        Y: 24
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 24
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/Axes
+      Enabled: true
+      Length: 3
+      Name: ENU_Origin_Axes
+      Radius: 0.08
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: L_Front_Blocked
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /a04/cam/l_front_blocked
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: H_Shifted_Visible
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /a04/cam/h_shifted_visible
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 34; 40; 48
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+      Line color: 128; 128; 0
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 36.0
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Focal Point:
+        X: 55.0
+        Y: 24.0
+        Z: 3.0
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.08
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.05
+      Pitch: 0.55
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz_default_plugins)
+      Yaw: -1.57
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  H_Shifted_Visible:
+    collapsed: false
+  Height: 920
+  Hide Left Dock: false
+  Hide Right Dock: false
+  L_Front_Blocked:
+    collapsed: false
+  Selection:
+    collapsed: false
+  Time:
+    collapsed: false
+  Tool Properties:
+    collapsed: false
+  Views:
+    collapsed: false
+  Width: 1480
+  X: 40
+  Y: 30

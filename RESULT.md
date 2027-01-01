@@ -4,9 +4,9 @@
 
 ---
 
-## A08 R01 双机入场、动力学与制动标定
+## A08 R02 双机入场、动力学与制动标定
 
-**执行自测通过，待 Reviewer 独立验收。**
+**已完成首轮整改并重新自测，待 Reviewer 复审。**
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a08_launch_all.sh
@@ -16,8 +16,9 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a08_launch_all.sh
 
 - 原创米制模型含四个错层旋翼、具象机臂、机腹脚架和云台镜头，L/H 用同一型号的独立 Gazebo 实体。
 - 独立制动复测 108/108 通过，最小预算余量 0.1882 m。相向错层接近的保守表面净距为 3.5128 m，计入两机制动后仍有 0.2628 m 预警余量。
-- 273,800 行物理采样通过连续性核查，两次冷启动的示例轨迹 SHA-256 一致。丢包、过期、复位前的指令不会作用于下一回合。输入 `n` 时仿真保持 0.0 s，输入 `y` 后实测推进到 11.28 s，三条退出路径残留为 0。
+- 273,800 行物理采样通过连续性核查，两次冷启动的示例轨迹 SHA-256 一致。丢包、过期、复位前的指令不会作用于下一回合。输入 `n` 时仿真保持 0.0 s，输入 `y` 后实测推进到 11.41 s，三条退出路径残留为 0。
 - 改动文件为 `config/vehicle.yaml`、`models/airframe/quad_v1/`、`world/calibration/open_field.sdf`、`src/flight/`、`scripts/a08_*.py`、`scripts/a08_launch_all.sh`、`rviz/a08_dual.rviz`、`docs/methods/A08.md` 与本文件。详细复测命令见 [A08 方法说明](docs/methods/A08.md)。
+- R02 使用 Ubuntu 自带的 `grep`，并修复入库 SDF 的模型解析。在 PATH 中没有 `rg` 的环境里重新验证了窗口、暂停和退出。
 - 模型的惯量、推力响应与制动参数是仿真代理。机载相机已预留座架，真实机载传感视角属于 A09。
 
 ---

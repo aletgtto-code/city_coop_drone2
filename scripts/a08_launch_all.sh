@@ -105,9 +105,13 @@ gz_args=(gazebo -v 2)
 if ((headless)); then gz_args+=(-s); fi
 start gazebo ign "${gz_args[@]}" "$output/open_field.sdf"
 gazebo_pid="${roots[0]}"
+# 使用 Ubuntu 基础命令查找精确服务名，不依赖开发环境工具。
 ready=0
 for _ in {1..80}; do
-  if ign service -l 2>/dev/null | rg -Fxq "$control"; then ready=1; break; fi
+  if services="$(ign service -l 2>/dev/null)" && grep -Fxq -- "$control" <<<"$services"; then
+    ready=1
+    break
+  fi
   kill -0 "$gazebo_pid" 2>/dev/null || break
   sleep 0.25
 done
@@ -135,8 +139,10 @@ if ((!auto)); then
   done
   [[ "${answer:-}" == y ]] || exit 0
 fi
-ign service -s "$control" --reqtype ignition.msgs.WorldControl --reptype ignition.msgs.Boolean \
-  --timeout 5000 --req 'pause: false' | rg -q 'data: true'
+# 只有 WorldControl 确认成功后才报告仿真推进。
+reply="$(ign service -s "$control" --reqtype ignition.msgs.WorldControl \
+  --reptype ignition.msgs.Boolean --timeout 5000 --req 'pause: false')"
+grep -Fxq 'data: true' <<<"$reply" || { echo "[A08] Gazebo 未确认解除暂停" >&2; exit 1; }
 echo "[A08] 仿真已开始。输入 q 或按 Ctrl+C 退出。"
 deadline=$((SECONDS+duration))
 while kill -0 "$gazebo_pid" 2>/dev/null; do

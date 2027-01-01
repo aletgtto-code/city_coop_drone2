@@ -98,7 +98,7 @@ def base_world():
     for role in ROLES:
         init = INIT[role]
         include = child(world, "include")
-        child(include, "uri", "../../models/airframe/quad_v1/model.sdf")
+        child(include, "uri", "model://quad_v1")
         child(include, "name", role)
         child(include, "pose", fmt((init["x"], init["y"], init["z"], 0, 0, init["yaw_rad"])))
         plugin = child(include, "plugin", filename="libsubject2_flight.so", name="subject2::FlightSystem")
@@ -212,14 +212,19 @@ def run_world(directory, profile, fast=False, capture=False):
     sdf = ET.parse(BASE).getroot()
     world = sdf.find("world")
     for element in world.iter():
-        if element.text and element.text.startswith(("../assets/", "../../models/")):
+        if element.text and element.text.startswith("../assets/"):
             element.text = (BASE.parent / element.text).resolve().as_uri()
     if fast:
         world.find("physics/real_time_factor").text = "0"
         world.find("physics/real_time_update_rate").text = "0"
     if capture:
         inspection_cameras(world)
+    model_path = ROOT / "models/airframe/quad_v1/model.sdf"
     for include in world.findall("include"):
+        # 临时 SDF 可能位于工作区外，指定本地模型文件并保持资产一致。
+        uri = include.find("uri")
+        if uri.text == "model://quad_v1":
+            uri.text = model_path.as_uri()
         role = include.findtext("name")
         if profile == "approach":
             include.find("pose").text = "14 24 10 0 0 0" if role == "L" else "28.3 24 13.1 0 0 0"

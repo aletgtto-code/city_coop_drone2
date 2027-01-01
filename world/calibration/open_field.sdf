@@ -1479,7 +1479,7 @@
       </link>
     </model>
     <include>
-      <uri>../../models/airframe/quad_v1/model.sdf</uri>
+      <uri>model://quad_v1</uri>
       <name>L</name>
       <pose>14 24 2 0 0 0</pose>
       <plugin filename="libsubject2_flight.so" name="subject2::FlightSystem">
@@ -1502,7 +1502,7 @@
       </plugin>
     </include>
     <include>
-      <uri>../../models/airframe/quad_v1/model.sdf</uri>
+      <uri>model://quad_v1</uri>
       <name>H</name>
       <pose>14 24 20 0 0 0</pose>
       <plugin filename="libsubject2_flight.so" name="subject2::FlightSystem">

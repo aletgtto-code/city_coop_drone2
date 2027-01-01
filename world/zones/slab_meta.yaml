@@ -1,0 +1,220 @@
+schema_version: '1.0'
+step: A05
+zone_id: Z2_SLAB
+world_name: subject2_a05_slab
+road_center_x_m: 24.0
+road_x_bounds_m:
+- 18.0
+- 30.0
+reference_z_m: 2.0
+uav_envelope_radius_m: 0.55
+uav_envelope_half_height_m: 0.25
+static_clearance_margin_m: 0.3
+min_required_vertical_clear_m: 1.1
+min_required_lateral_clear_m: 1.7
+collision_blocks:
+- id: S1_pier_west
+  group: S1
+  x_min: 18.5
+  x_max: 20.5
+  y_min: 44.0
+  y_max: 52.0
+  z_min: 0.0
+  z_max: 3.8
+- id: S1_pier_east
+  group: S1
+  x_min: 27.5
+  x_max: 29.5
+  y_min: 44.0
+  y_max: 52.0
+  z_min: 0.0
+  z_max: 4.9
+- id: S1_slab_deck
+  group: S1
+  x_min: 19.6
+  x_max: 28.4
+  y_min: 44.0
+  y_max: 52.0
+  z_min: 3.42
+  z_max: 4.78
+- id: S1_upper_block
+  group: S1
+  x_min: 19.0
+  x_max: 29.0
+  y_min: 46.8
+  y_max: 49.2
+  z_min: 4.78
+  z_max: 10.6
+- id: S1_rubble_low
+  group: S1
+  x_min: 21.0
+  x_max: 26.8
+  y_min: 46.0
+  y_max: 50.0
+  z_min: 0.0
+  z_max: 0.55
+- id: S1_hang_piece_side
+  group: S1
+  x_min: 25.4
+  x_max: 26.9
+  y_min: 47.4
+  y_max: 48.6
+  z_min: 1.95
+  z_max: 3.55
+- id: S2_pier_west
+  group: S2
+  x_min: 18.5
+  x_max: 20.5
+  y_min: 57.0
+  y_max: 65.0
+  z_min: 0.0
+  z_max: 3.8
+- id: S2_pier_east
+  group: S2
+  x_min: 27.5
+  x_max: 29.5
+  y_min: 57.0
+  y_max: 65.0
+  z_min: 0.0
+  z_max: 4.9
+- id: S2_slab_deck
+  group: S2
+  x_min: 19.6
+  x_max: 28.4
+  y_min: 57.0
+  y_max: 65.0
+  z_min: 3.42
+  z_max: 4.78
+- id: S2_upper_block
+  group: S2
+  x_min: 19.0
+  x_max: 29.0
+  y_min: 59.8
+  y_max: 62.2
+  z_min: 4.78
+  z_max: 10.6
+- id: S2_rubble_high
+  group: S2
+  x_min: 20.5
+  x_max: 27.5
+  y_min: 59.2
+  y_max: 62.8
+  z_min: 0.0
+  z_max: 1.45
+- id: S2_drop_beam
+  group: S2
+  x_min: 20.5
+  x_max: 27.5
+  y_min: 60.2
+  y_max: 61.8
+  z_min: 2.25
+  z_max: 3.55
+- id: S3_pier_west
+  group: S3
+  x_min: 18.5
+  x_max: 20.5
+  y_min: 69.0
+  y_max: 75.0
+  z_min: 0.0
+  z_max: 6.8
+- id: S3_pier_east
+  group: S3
+  x_min: 27.5
+  x_max: 29.5
+  y_min: 69.0
+  y_max: 75.0
+  z_min: 0.0
+  z_max: 6.8
+- id: S3_lower_slab
+  group: S3
+  x_min: 20.2
+  x_max: 27.8
+  y_min: 69.0
+  y_max: 75.0
+  z_min: 3.2
+  z_max: 3.55
+- id: S3_upper_slab
+  group: S3
+  x_min: 20.2
+  x_max: 27.8
+  y_min: 69.0
+  y_max: 75.0
+  z_min: 6.2
+  z_max: 6.58
+cameras:
+  top_pos:
+    topic: /a05/cam/top_pos
+    pos:
+    - 23.8
+    - 48.0
+    - 21.0
+    target:
+    - 23.8
+    - 48.0
+    - 0.0
+    note: S1 正上方高空视点（相同水平位置仅见板顶，无法看到板底与绿色通道标）
+  low_pos:
+    topic: /a05/cam/low_pos
+    pos:
+    - 23.2
+    - 39.2
+    - 1.85
+    target:
+    - 23.2
+    - 48.0
+    - 1.85
+    note: S1 近地侧前视点（可清晰看见板底、中空通道与绿色正例通行标记）
+  top_neg:
+    topic: /a05/cam/top_neg
+    pos:
+    - 24.0
+    - 61.0
+    - 21.0
+    target:
+    - 24.0
+    - 61.0
+    - 0.0
+    note: S2 正上方高空视点（外观与 S1 高度近似，仅见板顶，无法判断下方是否堵塞）
+  low_neg:
+    topic: /a05/cam/low_neg
+    pos:
+    - 24.0
+    - 53.0
+    - 1.85
+    target:
+    - 24.0
+    - 61.0
+    - 1.85
+    note: S2 近地侧前视点（清晰看见垂落混凝土梁、高碎石堆与红色反例堵塞标记）
+  side_overview:
+    topic: /a05/cam/side_overview
+    pos:
+    - 44.0
+    - 59.5
+    - 9.5
+    target:
+    - 24.0
+    - 59.5
+    - 3.8
+    note: 东侧纵剖全景（同框呈现 S1 可穿正例、S2 堵塞反例、S3 双层交叠板）
+underpass_tags:
+  S1_clear_tag:
+    pos:
+    - 23.2
+    - 48.0
+    - 1.55
+    radius: 0.45
+    rgb:
+    - 0.1
+    - 0.9
+    - 0.35
+  S2_block_tag:
+    pos:
+    - 24.0
+    - 61.0
+    - 1.85
+    radius: 0.42
+    rgb:
+    - 0.98
+    - 0.16
+    - 0.12

@@ -16,9 +16,9 @@
      - 墙后 X ∈ [51, 58] m 为可安全下降恢复段，并放置墙后橙红警示目标 M1(52.5, 24.0, 1.3)；
   3. 核心正例 W2（X=62.5 m，超走廊上限但北侧留路的高大残墙+第二道碎石路障）：
      - 墙顶 11.2 m（> 10.0 m 走廊上限），顶部余隙 -1.2 m，上方严格不可行；
-     - 占据南侧至中心线 Y ∈ [18.5, 24.8] m，北侧 Y ∈ [24.8, 29.5] m 留出 4.7 m 净侧隙，
-       侧向安全绕行可行；
-     - 墙后 X ∈ [65, 72] m 布置第二道低矮碎石散落区与目标标记 M2(66.5, 22.0, 1.35)；
+     - 占据南侧至中心线 Y ∈ [18.5, 24.8] m，北侧 Y ∈ [24.8, 30.0] m 留出 5.2 m 路内净侧隙
+       （标称 ±3 m 走廊内可用侧隙 2.2 m >= 1.70 m），侧向安全绕行可行；
+     - 墙后 X ∈ [65, 72] m 布置第二道低矮碎石散落区与目标标记 M2(66.2, 22.0, 1.35)；
   4. 保留合法水平绕行更长对照路线（沿北街区 L4 旁路绕开 Z1_WALL），写入 wall_meta.yaml；
   5. 内置 4 台预置标定相机（墙前 L 视点、换位后 H 视点、侧面纵剖、俯视全局）。
 ================================================================================
@@ -151,7 +151,7 @@ def build_wall_metadata() -> Dict:
                 "topic": "/a04/cam/wall_overhead",
                 "pos": [55.0, 24.0, 38.0],
                 "target": [55.0, 24.0, 0.0],
-                "note": "俯视全景视角（直观分辨 W1 横跨封堵与 W2 北侧 4.7 m 侧绕通道）",
+                "note": "俯视全景视角（直观分辨 W1 横跨封堵与 W2 北侧 5.2 m 路内侧绕通道，标称走廊内 2.2 m）",
             },
         },
         # 合法水平绕行更长对照路线（沿街区北侧道路合法绕过 Z1_WALL）
@@ -243,8 +243,9 @@ def build_wall_sdf(meta: Dict) -> str:
 功能说明：
   S_AVE（X ∈ [42, 72] m, Y ∈ [18, 30] m）场景一完整真实物理与视觉世界：
   - W1 (X=48 m)：可爬升越过中高残墙（顶高 4.4 m）+ 倾斜靠压墙体 + 分级碎石与弯曲钢筋；
-  - W2 (X=62.5 m)：超走廊上限高大残墙（顶高 11.2 m > 10 m）+ 北侧 4.7 m 合规侧绕净空通道；
+  - W2 (X=62.5 m)：超走廊上限高大残墙（顶高 11.2 m > 10 m）+ 北侧 5.2 m 路内合法侧绕净空通道（标称 ±3 m 走廊内 2.2 m）；
   - 墙后布置安全恢复段 REC_W1 (X∈[51,58])、第二道阻挡 W2_post_debris (X=68) 与警示标记 M1/M2；
+  - 全部网格缩放严格置于 <geometry><mesh><scale>...</scale><uri>...</uri></mesh></geometry>（SDF 1.8）；
   - 碰撞几何与 wall_meta.yaml 中真值边界严格同源，禁止删减碰撞体制造伪通路。
 ================================================================================
 -->
@@ -304,48 +305,49 @@ def build_wall_sdf(meta: Dict) -> str:
       <collision name="c_s"><pose>48.0 21.5 2.2 0 0 0</pose><geometry><box><size>1.0 6.0 4.4</size></box></geometry></collision>
       <collision name="c_n"><pose>48.0 27.0 2.05 0 0 0</pose><geometry><box><size>1.0 5.0 4.1</size></box></geometry></collision>
       <collision name="c_apron"><pose>47.7 24.0 0.8 0 0 0</pose><geometry><box><size>5.0 7.0 1.6</size></box></geometry></collision>
-      <!-- 可视化采用实心断墙核心 + A03 锯齿断裂残墙冠部叠合（消除中心 V 型漏光缺口，与碰撞体严格一致！） -->
-      <visual name="v_core"><pose>48.0 24.0 1.65 0 0 0</pose><geometry><box><size>0.96 11.0 3.30</size></box></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <visual name="v_s"><pose>48.0 21.5 0.08 0 0 -1.5708</pose><scale>1.25 1.95 1.25</scale>
-        <geometry><mesh><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <visual name="v_n"><pose>48.0 27.0 0.08 0 0 1.5708</pose><scale>1.05 1.95 1.17</scale>
-        <geometry><mesh><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <!-- 倾斜靠压断墙板（体现真实垮塌受力支撑关系，紧靠主墙北侧） -->
-      <visual name="v_lean"><pose>46.9 25.8 1.65 0 0.55 0</pose><scale>0.68 0.92 0.9</scale>
-        <geometry><mesh><uri>{mesh_uri("fractured_slab.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <!-- 外露弯曲锈蚀钢筋束（锚固嵌入断墙实体顶缘，绝不悬空！） -->
-      <visual name="rebar_1"><pose>48.0 22.8 3.12 0 -0.22 1.5708</pose>
-        <geometry><mesh><uri>{mesh_uri("exposed_rebar_bundle.obj")}</uri></mesh></geometry>{pbr_xml("rebar_rusted", 0.72)}</visual>
+      <!-- 可视化严格将 <scale> 置于 <geometry><mesh> 内（SDF 1.8 规范），缩放后锯齿断墙与碰撞盒 (4.4m/4.1m) 精确吻合 -->
+      <visual name="v_core"><pose>48.0 24.0 1.25 0 0 0</pose><geometry><box><size>0.92 10.95 2.50</size></box></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <visual name="v_s"><pose>48.0 21.5 0.08 0 0 -1.5708</pose>
+        <geometry><mesh><scale>1.16 1.75 1.24</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <visual name="v_n"><pose>48.0 27.0 0.08 0 0 1.5708</pose>
+        <geometry><mesh><scale>0.97 1.75 1.15</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <!-- 倾斜靠压断墙板（缩放 0.65x0.85x0.90 紧贴 W1 墙面受力靠压） -->
+      <visual name="v_lean"><pose>46.9 25.8 1.55 0 0.55 0</pose>
+        <geometry><mesh><scale>0.65 0.85 0.90</scale><uri>{mesh_uri("fractured_slab.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <!-- 外露弯曲锈蚀钢筋束（牢固锚固嵌入 W1 锯齿断墙顶缘实体内部，零悬空） -->
+      <visual name="rebar_1"><pose>47.9 21.8 3.65 0 -0.25 1.5708</pose>
+        <geometry><mesh><scale>0.85 0.85 0.85</scale><uri>{mesh_uri("exposed_rebar_bundle.obj")}</uri></mesh></geometry>{pbr_xml("rebar_rusted", 0.72)}</visual>
       <!-- 墙脚分级堆积碎石与大中小碎块 -->
-      <visual name="rub1"><pose>46.6 22.2 0.08 0 0 0.3</pose><geometry><mesh><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
-      <visual name="rub2"><pose>46.8 25.6 0.08 0 0 2.1</pose><geometry><mesh><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
+      <visual name="rub1"><pose>46.6 22.2 0.08 0 0 0.3</pose><geometry><mesh><scale>0.82 0.95 1.05</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
+      <visual name="rub2"><pose>46.8 25.6 0.08 0 0 2.1</pose><geometry><mesh><scale>0.80 0.90 1.00</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
       <visual name="b1"><pose>45.5 23.8 0.08 0 0 0.8</pose><geometry><mesh><uri>{mesh_uri("boulder_large.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.02)}</visual>
       <visual name="b2"><pose>49.4 22.6 0.08 0 0 1.4</pose><geometry><mesh><uri>{mesh_uri("boulder_large.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.02)}</visual>
       <visual name="b3"><pose>45.2 21.4 0.08 0 0 2.5</pose><geometry><mesh><uri>{mesh_uri("boulder_medium.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.02)}</visual>
     </link></model>
 
-    <!-- W2：超走廊上限高大残墙（X=62.5 m，顶高 11.2 m > 10 m，北侧 Y∈[24.8, 29.5] 留出 4.7 m 合法侧绕通道） -->
+    <!-- W2：超走廊上限高大残墙（X=62.5 m，顶高 11.2 m > 10 m，北侧 Y∈[24.8, 30.0] 留出 5.2 m 路内净侧隙） -->
     <model name="W2_high_sidestep_wall"><static>true</static><link name="w2l">
       <collision name="c_high"><pose>62.5 21.65 5.6 0 0 0</pose><geometry><box><size>1.2 6.3 11.2</size></box></geometry></collision>
       <collision name="c_toe"><pose>62.15 21.85 0.9 0 0 0</pose><geometry><box><size>5.3 5.3 1.8</size></box></geometry></collision>
-      <!-- 分层堆叠高大断墙立面（下部厚重预制立面残段 + 上部锯齿断口与外露钢筋） -->
+      <!-- 分层堆叠高大断墙立面：下部 8.4 m 实墙 + 上部精确缩放到 6.3x1.2x3.15 m 的锯齿断冠（总顶高 ~11.2 m） -->
       <visual name="v_base"><pose>62.5 21.65 4.2 0 0 0</pose><geometry><box><size>1.18 6.28 8.4</size></box></geometry>{pbr_xml("facade_concrete", 0.04)}</visual>
-      <visual name="v_top"><pose>62.5 21.65 8.1 0 0 1.5708</pose><scale>1.20 2.4 0.88</scale>
-        <geometry><mesh><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <visual name="v_rebar"><pose>62.5 23.6 10.6 0 -0.25 1.5708</pose>
-        <geometry><mesh><uri>{mesh_uri("exposed_rebar_bundle.obj")}</uri></mesh></geometry>{pbr_xml("rebar_rusted", 0.72)}</visual>
-      <visual name="rub_w2"><pose>61.2 21.6 0.08 0 0 1.1</pose><scale>0.95 1.05 1.35</scale>
-        <geometry><mesh><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
+      <visual name="v_top"><pose>62.5 21.65 8.05 0 0 1.5708</pose>
+        <geometry><mesh><scale>1.21 2.08 0.90</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <!-- 顶部外露弯曲锈蚀钢筋锚固于 v_top 高侧断口内部（y=20.5, z=9.95 处实体混凝土中，零悬空） -->
+      <visual name="v_rebar"><pose>62.5 20.5 9.95 0 -0.22 1.5708</pose>
+        <geometry><mesh><scale>0.80 0.95 0.90</scale><uri>{mesh_uri("exposed_rebar_bundle.obj")}</uri></mesh></geometry>{pbr_xml("rebar_rusted", 0.72)}</visual>
+      <visual name="rub_w2"><pose>61.2 21.6 0.08 0 0 1.1</pose>
+        <geometry><mesh><scale>0.86 1.00 1.38</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
       <visual name="b_w2_1"><pose>60.1 23.2 0.08 0 0 0.4</pose><geometry><mesh><uri>{mesh_uri("boulder_large.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.02)}</visual>
     </link></model>
 
     <!-- 墙后第二道阻挡（X=68.2 m，低矮混凝土碎石堆 2.9 m，构成连续多步决策要求） -->
     <model name="W2_post_debris"><static>true</static><link name="pdl">
       <collision name="c_post"><pose>68.2 24.0 1.45 0 0 0</pose><geometry><box><size>2.0 5.0 2.9</size></box></geometry></collision>
-      <visual name="v_post"><pose>68.2 24.0 0.08 0 0 1.5708</pose><scale>0.96 2.8 0.83</scale>
-        <geometry><mesh><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <visual name="rub_p"><pose>68.0 24.0 0.08 0 0 0.7</pose><scale>0.65 0.95 0.9</scale>
-        <geometry><mesh><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
+      <visual name="v_post"><pose>68.2 24.0 0.08 0 0 1.5708</pose>
+        <geometry><mesh><scale>0.96 2.80 0.81</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <visual name="rub_p"><pose>68.0 24.0 0.08 0 0 0.7</pose>
+        <geometry><mesh><scale>0.65 0.95 0.90</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
     </link></model>
 
     <!-- 街边行道树与路灯增强场景真实感与尺度参照 -->

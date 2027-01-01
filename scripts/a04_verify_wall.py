@@ -35,6 +35,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import xml.etree.ElementTree as ET
 import yaml
 from PIL import Image
 
@@ -44,7 +45,7 @@ WORLD_FILE = PROJECT_ROOT / "world" / "zones" / "wall.sdf"
 META_FILE = PROJECT_ROOT / "world" / "zones" / "wall_meta.yaml"
 WORLD_NAME = "subject2_a04_wall"
 BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A04/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A04/R02")
 VIEWS_DIR = REVIEW_DIR / "wall_views"
 TZ_BJT = timezone(timedelta(hours=8))
 
@@ -355,7 +356,18 @@ def main() -> int:
     log_lines = [f"Subject2 A04 R01 场景一（断墙/高墙/碎石路障）验收日志 | 时间: {now_bjt}"]
 
     sdf_ok = subprocess.run(["ign", "sdf", "-k", str(WORLD_FILE)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout.strip() == "Valid."
-    log_lines.append(f"[SDF] valid={sdf_ok}")
+    # 自动 XML 审查：严禁 <visual> 直接子元素出现 <scale>（必须置于 <geometry><mesh><scale> 内）
+    xml_root = ET.parse(WORLD_FILE).getroot()
+    bad_scales = [
+        vis.attrib.get("name", "?")
+        for vis in xml_root.iter("visual")
+        if vis.find("scale") is not None
+    ]
+    mesh_scales = len([m for m in xml_root.iter("mesh") if m.find("scale") is not None])
+    ign_p = subprocess.run(["ign", "sdf", "-p", str(WORLD_FILE)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False).stdout
+    ign_p_scales = ign_p.count("<scale>")
+    scale_schema_ok = (len(bad_scales) == 0) and (mesh_scales >= 7) and (ign_p_scales == mesh_scales)
+    log_lines.append(f"[SDF] valid={sdf_ok}, bad_visual_scale_children={bad_scales}, mesh_scales={mesh_scales}, ign_sdf_p_scales={ign_p_scales}, scale_schema_ok={scale_schema_ok}")
     meta = yaml.safe_load(META_FILE.read_text(encoding="utf-8"))
     rows, prof_res = compute_profiles(meta, log_lines)
     plot_profile_chart(rows, meta, VIEWS_DIR / "wall_profile_chart.png")
@@ -365,8 +377,8 @@ def main() -> int:
     launch_res = verify_launcher(log_lines)
     ling_final = check_lingering()
 
-    overall = bool(sdf_ok and prof_res["passed"] and ray_res["passed"] and view_res["passed"] and iso_res["passed"] and launch_res["passed"] and len(ling_final) == 0)
-    summary = {"timestamp_bjt": now_bjt, "sdf_valid": sdf_ok, "profiles": prof_res, "raycast_occlusion": ray_res, "views": view_res, "isolation": iso_res, "launcher": launch_res, "lingering_final": ling_final, "overall_pass": overall}
+    overall = bool(sdf_ok and scale_schema_ok and prof_res["passed"] and ray_res["passed"] and view_res["passed"] and iso_res["passed"] and launch_res["passed"] and len(ling_final) == 0)
+    summary = {"timestamp_bjt": now_bjt, "sdf_valid": sdf_ok, "sdf_scale_schema": {"bad_visual_scale_children": bad_scales, "mesh_scales": mesh_scales, "ign_sdf_p_scales": ign_p_scales, "passed": scale_schema_ok}, "profiles": prof_res, "raycast_occlusion": ray_res, "views": view_res, "isolation": iso_res, "launcher": launch_res, "lingering_final": ling_final, "overall_pass": overall}
     log_lines.extend(["\n=== JSON_SUMMARY_BEGIN ===", json.dumps(summary, ensure_ascii=False, indent=2), "=== JSON_SUMMARY_END ==="])
     args.log.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))

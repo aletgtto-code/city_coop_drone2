@@ -132,7 +132,7 @@ cameras:
     - 55.0
     - 24.0
     - 0.0
-    note: 俯视全景视角（直观分辨 W1 横跨封堵与 W2 北侧 4.7 m 侧绕通道）
+    note: 俯视全景视角（直观分辨 W1 横跨封堵与 W2 北侧 5.2 m 路内侧绕通道，标称走廊内 2.2 m）
 detour_comparison:
   direct_zone_path_m: 32.0
   direct_w1_climb_and_w2_sidestep_desc: X=40->72 m，W1 处爬升越障至 ~5.3 m 后下降恢复，W2 处向北侧移至

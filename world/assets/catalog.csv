@@ -1,0 +1,15 @@
+asset_id,category,name,mesh_path,texture_pack,source,license,length_x_m,width_y_m,height_z_m,origin_convention,visual_geometry_type,collision_geometry_type,occlusion_geometry_type,grounding_min_z_m,purpose
+AST-01,road,沥青车道板,world/assets/meshes/asphalt_road_tile.obj,asphalt,A03程序化原创生成,CC0-equivalent,12.0,10.0,0.08,底部中心 Z=0,UV网格+PBR沥青贴图,简化 box (12x10x0.08 m),不参与高空遮挡(地面承载),0.0,主干道与样板道路基层
+AST-02a,marking,双黄中心标线,world/assets/meshes/marking_double_yellow.obj,marking_yellow,A03程序化原创生成,CC0-equivalent,0.42,10.0,0.016,底部中心 Z=0,UV网格+斑驳黄漆PBR,无碰撞(纯视觉贴层),不参与遮挡,0.0,双向道路分隔与视觉参照
+AST-02b,marking,人行横道斑马线,world/assets/meshes/marking_crosswalk.obj,marking_white,A03程序化原创生成,CC0-equivalent,7.65,3.6,0.016,底部中心 Z=0,UV网格+斑驳白漆PBR,无碰撞(纯视觉贴层),不参与遮挡,0.0,路口行人横穿参照区
+AST-03a,curb,倒角混凝土路缘石,world/assets/meshes/curb_stone_10m.obj,curb_concrete,A03程序化原创生成,CC0-equivalent,0.25,10.0,0.18,底部中心 Z=0,斜倒角UV网格+风化砼PBR,box (0.25x10x0.18 m),低矮缘石实体遮挡,0.0,车行道与人行道高差边界
+AST-03b,sidewalk,人行道连锁砖铺装,world/assets/meshes/sidewalk_slab_10m.obj,sidewalk_paver,A03程序化原创生成,CC0-equivalent,2.0,10.0,0.18,临路边缘 Z=0,UV网格+连锁砖PBR,box (2.0x10x0.18 m),地面承载不遮挡,0.0,行人通行与路边设施基底
+AST-04,building,预制混凝土立面开间(含1.2x2.2m真门洞),world/assets/meshes/facade_bay.obj,facade_concrete+window_glass,A03程序化原创生成,CC0-equivalent,12.25,0.92,10.38,墙体底部中心 Z=0,真凹入窗洞/门洞/挑檐多构件OBJ,分段box(避开真门洞与窗凹槽),完整立面及内衬背板遮挡,0.0,城市街景立面与门洞尺寸标定
+AST-05,debris,锯齿断裂承重残墙,world/assets/meshes/fractured_wall_segment.obj,fractured_concrete,A03程序化原创生成,CC0-equivalent,5.2,0.5706,3.5022,墙底中心 Z=0,程序化锯齿顶断口UV网格+骨料PBR,与可视化同源三角网格/分块box,同源实体遮挡(墙后不可透视),0.0,Z1_WALL与Z4_SEQUENCE核心残墙
+AST-06,debris,倾斜断裂混凝土楼板,world/assets/meshes/fractured_slab.obj,fractured_concrete,A03程序化原创生成,CC0-equivalent,4.949,3.5078,0.3844,板底中心 Z=0,起伏锯齿断边UV网格+骨料PBR,精确分块网格碰撞(严禁整外包盒),双面实体遮挡(顶面遮挡板底),0.0,Z2_SLAB倾斜悬空楼板下穿构件
+AST-07,debris,外露弯曲锈蚀钢筋束,world/assets/meshes/exposed_rebar_bundle.obj,rebar_rusted,A03程序化原创生成,CC0-equivalent,1.3573,2.6092,0.3742,锚固端 Z=0,9根弯曲圆管UV网格+锈蚀肋纹PBR,保守胶囊/简化包络(防剐蹭),细构件部分遮挡(视距近场可辨),0.0,断墙与悬空楼板张力断口细节
+AST-08,debris,分级堆积碎石粉尘堆,world/assets/meshes/rubble_mound_base.obj,rubble_aggregate,A03程序化原创生成,CC0-equivalent,6.0957,4.5947,1.24,底部中心 Z=0,锥形粉尘裙脚+嵌入式角砾块,同源凸面/网格碰撞,实体高度遮挡,0.0,断墙脚部自然堆积坡脚与路障
+AST-09,reference,标定参考轿车(4.5x1.8x1.5m),world/assets/meshes/reference_vehicle_body.obj,vehicle_paint,A03程序化原创生成,CC0-equivalent,4.5,1.8,1.5,四轮接地中心 Z=0,多段流线车身+4轮圆筒网格,简化车身box+4轮包络,整车实体遮挡,0.0,米制尺度标定参照物(误差<=5%)
+AST-10,prop,城市行道树(锥形多叉+有机树冠),world/assets/meshes/street_tree_trunk.obj,tree_bark+tree_foliage,A03程序化原创生成,CC0-equivalent,3.6096,3.1189,5.15,树根中心 Z=0,多叉树干+4簇有机树冠OBJ,树干圆柱+树冠简化椭球,树干与树冠遮挡视线,0.0,街道真实感背景与局部遮挡
+AST-11,prop,城市弯臂路灯杆,world/assets/meshes/street_lamp.obj,curb_concrete,A03程序化原创生成,CC0-equivalent,2.01,0.42,6.4967,法兰底中心 Z=0,法兰+6.5m锥杆+弯臂灯头OBJ,灯柱细圆柱(0.11m),细长金属杆忽略或窄遮挡,0.0,人行道尺度与阴影长度参照
+AST-12,debris,分级断裂砼碎块(大/中/小),"world/assets/meshes/boulder_{large,medium,small}.obj",fractured_concrete,A03程序化原创生成,CC0-equivalent,1.16,0.84,0.72,底部中心 Z=0,多面体随机断口OBJ(3档尺寸),大中块实体碰撞/小块贴地装饰,大中块实体遮挡,0.0,废墟外围分级散落堆积细节

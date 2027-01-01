@@ -1,0 +1,227 @@
+<?xml version="1.0" ?>
+<!--
+================================================================================
+文件名称：world/a03_asset_showcase.sdf
+所属步骤：A03（完成道路、建筑和灾损资产样板）
+功能说明：
+  真实 PBR 纹理与非方块几何资产样板标定场（Ignition Gazebo Fortress 6.18.0 Ogre2）。
+  所有模型均严格接地（min_z=0.000 m），包含沥青路面、标线、倒角路缘石、人行道砖、
+  真三维门洞/窗洞建筑立面、受力断裂残墙、外露弯曲锈蚀钢筋束、支撑倾斜断板、
+  分级堆积碎石粉尘堆、标定参考轿车、行道树与路灯杆，并配备 4 台标定静态相机。
+================================================================================
+-->
+<sdf version="1.8">
+  <world name="subject2_a03_assets">
+    <physics name="default_physics" type="dart">
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>100</real_time_update_rate>
+    </physics>
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <scene>
+      <ambient>0.50 0.51 0.54 1.0</ambient>
+      <background>0.68 0.79 0.90 1.0</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun_daylight_disaster_urban">
+      <cast_shadows>true</cast_shadows>
+      <pose>20 -20 40 0 0 0</pose>
+      <diffuse>0.95 0.92 0.86 1</diffuse>
+      <specular>0.35 0.34 0.32 1</specular>
+      <direction>-0.435 0.435 -0.788</direction>
+    </light>
+
+    <!-- 基底大地平面（Z=-0.01 m 防止与 Z=0 道路面 Z-fighting，采用温和都市混凝土色调） -->
+    <model name="outer_ground">
+      <static>true</static>
+      <link name="g_link">
+        <collision name="c"><pose>0 0 -0.05 0 0 0</pose><geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry></collision>
+        <visual name="v"><pose>0 0 -0.01 0 0 0</pose><geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+          <material><ambient>0.38 0.37 0.34 1</ambient><diffuse>0.46 0.44 0.40 1</diffuse><specular>0.03 0.03 0.03 1</specular></material></visual>
+      </link>
+    </model>
+
+    <!-- AST-01 + AST-02：两段连续沥青路面（12 m 宽 x 20 m 长）与黄线/斑马线（斑马线严格置于路内且双黄线在斑马线前断开） -->
+    <model name="road_sample_bay">
+      <static>true</static>
+      <link name="r_link">
+        <collision name="col_r1"><pose>0 -5 0.04 0 0 0</pose><geometry><box><size>12 10 0.08</size></box></geometry></collision>
+        <collision name="col_r2"><pose>0 5 0.04 0 0 0</pose><geometry><box><size>12 10 0.08</size></box></geometry></collision>
+        <visual name="r1"><pose>0 -5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/asphalt_road_tile.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_rough.png</roughness_map><metalness>0.04</metalness></metal></pbr></material></visual>
+        <visual name="r2"><pose>0 5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/asphalt_road_tile.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_rough.png</roughness_map><metalness>0.04</metalness></metal></pbr></material></visual>
+        <visual name="dy2"><pose>0 3.0 0.081 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/marking_double_yellow.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_yellow_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_yellow_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_yellow_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="cw"><pose>0 -6.4 0.082 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/marking_crosswalk.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_white_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_white_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/marking_white_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+      </link>
+    </model>
+
+    <!-- AST-03：两侧倒角混凝土路缘石与人行道铺装（沿 X=+-6.125 m） -->
+    <model name="curbs_and_sidewalks">
+      <static>true</static>
+      <link name="cs_link">
+        <visual name="ce1"><pose>6.125 -5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/curb_stone_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="ce2"><pose>6.125 5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/curb_stone_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="se1"><pose>6.125 -5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/sidewalk_slab_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="se2"><pose>6.125 5 0 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/sidewalk_slab_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="cw1"><pose>-6.125 -5 0 0 0 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/curb_stone_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="cw2"><pose>-6.125 5 0 0 0 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/curb_stone_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="sw1"><pose>-6.125 -5 0 0 0 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/sidewalk_slab_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="sw2"><pose>-6.125 5 0 0 0 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/sidewalk_slab_10m.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/sidewalk_paver_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <collision name="ce_col"><pose>7.25 0 0.09 0 0 0</pose><geometry><box><size>2.25 20 0.18</size></box></geometry></collision>
+        <collision name="cw_col"><pose>-7.25 0 0.09 0 0 0</pose><geometry><box><size>2.25 20 0.18</size></box></geometry></collision>
+      </link>
+    </model>
+
+    <!-- AST-04：建筑立面开间（真三维门洞 1.20x2.20 m 与凹入玻璃窗洞）位于东侧人行道后 -->
+    <model name="building_facade_sample">
+      <static>true</static>
+      <pose>8.65 0 0.18 0 0 -1.5708</pose>
+      <link name="f_link">
+        <visual name="wall"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/facade_bay.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/facade_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/facade_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/facade_concrete_rough.png</roughness_map><metalness>0.04</metalness></metal></pbr></material></visual>
+        <visual name="win"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/facade_windows.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_rough.png</roughness_map><metalness>0.65</metalness></metal></pbr></material></visual>
+        <visual name="door"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/facade_door.obj</uri></mesh></geometry><material><ambient>0.22 0.16 0.12 1</ambient><diffuse>0.28 0.20 0.14 1</diffuse><specular>0.18 0.18 0.18 1</specular></material></visual>
+        <collision name="col_l"><pose>-3.3 0 5.1 0 0 0</pose><geometry><box><size>5.4 0.6 10.2</size></box></geometry></collision>
+        <collision name="col_r"><pose>3.3 0 5.1 0 0 0</pose><geometry><box><size>5.4 0.6 10.2</size></box></geometry></collision>
+        <collision name="col_top"><pose>0 0 6.2 0 0 0</pose><geometry><box><size>1.2 0.6 8.0</size></box></geometry></collision>
+      </link>
+    </model>
+
+    <!-- AST-05 + AST-07 + AST-08 + AST-12：灾损残墙、外露弯曲钢筋与分级堆积碎石样本组 -->
+    <model name="disaster_debris_vignette">
+      <static>true</static>
+      <pose>-1.2 2.2 0.08 0 0 0.12</pose>
+      <link name="d_link">
+        <!-- 锯齿断裂残墙（受力站立于沥青路面之上 Z=0.08） -->
+        <visual name="frac_wall"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/fractured_wall_segment.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.03</metalness></metal></pbr></material></visual>
+        <collision name="frac_wall_col"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/fractured_wall_segment.obj</uri></mesh></geometry></collision>
+        <!-- 外露弯曲锈蚀钢筋束（从残墙右侧断裂端沿断裂方向伸出） -->
+        <visual name="rebar_wall"><pose>2.35 0 1.45 0 0.25 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/exposed_rebar_bundle.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_rough.png</roughness_map><metalness>0.72</metalness></metal></pbr></material></visual>
+        <!-- 分级碎石粉尘堆（自然靠墙脚堆积并贴合路面） -->
+        <visual name="rubble_pile"><pose>-0.2 -1.35 0 0 0 0.2</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/rubble_mound_base.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rubble_aggregate_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rubble_aggregate_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rubble_aggregate_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <collision name="rubble_col"><pose>-0.2 -1.35 0 0 0 0.2</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/rubble_mound_base.obj</uri></mesh></geometry></collision>
+        <visual name="b_0"><pose>-1.60 -2.40 0.00 0 0 0.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_large.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_0"><pose>-1.60 -2.40 0.00 0 0 0.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_large.obj</uri></mesh></geometry></collision><visual name="b_1"><pose>1.20 -2.60 0.00 0 0 1.90</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_large.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_1"><pose>1.20 -2.60 0.00 0 0 1.90</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_large.obj</uri></mesh></geometry></collision><visual name="b_2"><pose>-2.50 -1.50 0.00 0 0 0.80</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_2"><pose>-2.50 -1.50 0.00 0 0 0.80</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry></collision><visual name="b_3"><pose>2.00 -1.80 0.00 0 0 2.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_3"><pose>2.00 -1.80 0.00 0 0 2.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry></collision><visual name="b_4"><pose>-0.40 -3.50 0.00 0 0 1.20</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_4"><pose>-0.40 -3.50 0.00 0 0 1.20</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_medium.obj</uri></mesh></geometry></collision><visual name="b_5"><pose>0.50 -3.90 0.00 0 0 0.40</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_5"><pose>0.50 -3.90 0.00 0 0 0.40</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry></collision><visual name="b_6"><pose>-1.10 -3.80 0.00 0 0 2.10</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_6"><pose>-1.10 -3.80 0.00 0 0 2.10</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry></collision><visual name="b_7"><pose>2.60 -2.70 0.00 0 0 1.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_7"><pose>2.60 -2.70 0.00 0 0 1.50</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry></collision><visual name="b_8"><pose>-3.10 -2.60 0.00 0 0 0.20</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual><collision name="bc_8"><pose>-3.10 -2.60 0.00 0 0 0.20</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/boulder_small.obj</uri></mesh></geometry></collision>
+      </link>
+    </model>
+
+    <!-- AST-06 + AST-07：受承重残墩支撑的倾斜断裂楼板样板（严禁悬浮！） -->
+    <model name="tilted_slab_sample">
+      <static>true</static>
+      <pose>2.4 5.5 0.08 0 0 -0.25</pose>
+      <link name="s_link">
+        <!-- 高侧承重混凝土支墩（高 2.55 m）与低侧支撑碎块墩（高 1.45 m） -->
+        <visual name="pier_h"><pose>1.65 0 1.275 0 0 0</pose><geometry><box><size>0.65 2.4 2.55</size></box></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.03</metalness></metal></pbr></material></visual>
+        <collision name="pier_hc"><pose>1.65 0 1.275 0 0 0</pose><geometry><box><size>0.65 2.4 2.55</size></box></geometry></collision>
+        <visual name="pier_l"><pose>-1.65 0 0.725 0 0 0</pose><geometry><box><size>0.65 2.4 1.45</size></box></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.03</metalness></metal></pbr></material></visual>
+        <collision name="pier_lc"><pose>-1.65 0 0.725 0 0 0</pose><geometry><box><size>0.65 2.4 1.45</size></box></geometry></collision>
+        <!-- 倾斜断板稳固压在两座支墩顶部 -->
+        <visual name="slab"><pose>0 0 2.00 0 -0.32 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/fractured_slab.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/fractured_concrete_rough.png</roughness_map><metalness>0.03</metalness></metal></pbr></material></visual>
+        <collision name="slab_c"><pose>0 0 2.00 0 -0.32 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/fractured_slab.obj</uri></mesh></geometry></collision>
+        <!-- 低端张力断口伸出锈蚀钢筋 -->
+        <visual name="slab_rebar"><pose>-2.18 0 1.42 0 -0.32 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/exposed_rebar_bundle.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/rebar_rusted_rough.png</roughness_map><metalness>0.72</metalness></metal></pbr></material></visual>
+      </link>
+    </model>
+
+    <!-- AST-09：米制标定参考轿车（4.50x1.80x1.50 m，四轮精确停靠于沥青路面） -->
+    <model name="reference_vehicle_sample">
+      <static>true</static>
+      <pose>3.2 -3.6 0.08 0 0 1.5708</pose>
+      <link name="v_link">
+        <visual name="body"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/reference_vehicle_body.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/vehicle_paint_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/vehicle_paint_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/vehicle_paint_rough.png</roughness_map><metalness>0.55</metalness></metal></pbr></material></visual>
+        <visual name="glass"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/reference_vehicle_glass.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/window_glass_rough.png</roughness_map><metalness>0.75</metalness></metal></pbr></material></visual>
+        <visual name="wheels"><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/reference_vehicle_wheels.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/asphalt_rough.png</roughness_map><metalness>0.08</metalness></metal></pbr></material></visual>
+        <visual name="lightbar"><pose>0.0 0 1.56 0 0 0</pose><geometry><box><size>0.26 0.92 0.11</size></box></geometry><material><ambient>0.85 0.35 0.05 1</ambient><diffuse>0.98 0.45 0.06 1</diffuse></material></visual>
+        <collision name="col"><pose>0 0 0.75 0 0 0</pose><geometry><box><size>4.50 1.80 1.50</size></box></geometry></collision>
+      </link>
+    </model>
+
+    <!-- AST-10 & AST-11：两侧人行道真实行道树与弯臂路灯杆 -->
+    <model name="streetscape_props">
+      <static>true</static>
+      <link name="p_link">
+        <visual name="t1_tr"><pose>-7.1 -6.8 0.18 0 0 0.4</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_tree_trunk.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="t1_ca"><pose>-7.1 -6.8 0.18 0 0 0.4</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_tree_canopy.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="t2_tr"><pose>-7.1 4.2 0.18 0 0 1.7</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_tree_trunk.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_bark_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="t2_ca"><pose>-7.1 4.2 0.18 0 0 1.7</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_tree_canopy.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/tree_foliage_rough.png</roughness_map><metalness>0.02</metalness></metal></pbr></material></visual>
+        <visual name="lamp1"><pose>-6.45 -1.4 0.18 0 0 0</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_lamp.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.60</metalness></metal></pbr></material></visual>
+        <visual name="lamp2"><pose>6.45 -6.5 0.18 0 0 3.14159</pose><geometry><mesh><uri>file:///home/a/city_coop_drone/execute/subject2/world/assets/meshes/street_lamp.obj</uri></mesh></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.3 0.3 0.3 1</specular><pbr><metal><albedo_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_albedo.png</albedo_map><normal_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_normal.png</normal_map><roughness_map>file:///home/a/city_coop_drone/execute/subject2/world/assets/textures/curb_concrete_rough.png</roughness_map><metalness>0.60</metalness></metal></pbr></material></visual>
+      </link>
+    </model>
+
+    <!-- 4 台标定静态相机：俯视、断口钢筋近景、路缘道路近景、机载斜视 -->
+    
+    <model name="cam_top_down">
+      <static>true</static>
+      <pose>0 -0.5 22.0 0 1.50 1.5708</pose>
+      <link name="cam_link">
+        <sensor name="cam_top_down_sensor" type="camera">
+          <always_on>1</always_on>
+          <update_rate>5</update_rate>
+          <topic>/a03/cam/top_down</topic>
+          <camera>
+            <horizontal_fov>1.180</horizontal_fov>
+            <image><width>960</width><height>540</height><format>R8G8B8</format></image>
+            <clip><near>0.15</near><far>200</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+    
+    <model name="cam_closeup_fracture">
+      <static>true</static>
+      <pose>2.6 -3.8 2.1 0 0.18 2.08</pose>
+      <link name="cam_link">
+        <sensor name="cam_closeup_fracture_sensor" type="camera">
+          <always_on>1</always_on>
+          <update_rate>5</update_rate>
+          <topic>/a03/cam/closeup_fracture</topic>
+          <camera>
+            <horizontal_fov>1.120</horizontal_fov>
+            <image><width>960</width><height>540</height><format>R8G8B8</format></image>
+            <clip><near>0.15</near><far>200</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+    
+    <model name="cam_closeup_curb_road">
+      <static>true</static>
+      <pose>2.6 -8.8 1.65 0 0.08 0.96</pose>
+      <link name="cam_link">
+        <sensor name="cam_closeup_curb_road_sensor" type="camera">
+          <always_on>1</always_on>
+          <update_rate>5</update_rate>
+          <topic>/a03/cam/closeup_curb_road</topic>
+          <camera>
+            <horizontal_fov>1.150</horizontal_fov>
+            <image><width>960</width><height>540</height><format>R8G8B8</format></image>
+            <clip><near>0.15</near><far>200</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+    
+    <model name="cam_airborne_oblique">
+      <static>true</static>
+      <pose>-11.0 -14.0 13.5 0 0.56 0.88</pose>
+      <link name="cam_link">
+        <sensor name="cam_airborne_oblique_sensor" type="camera">
+          <always_on>1</always_on>
+          <update_rate>5</update_rate>
+          <topic>/a03/cam/airborne_oblique</topic>
+          <camera>
+            <horizontal_fov>1.180</horizontal_fov>
+            <image><width>960</width><height>540</height><format>R8G8B8</format></image>
+            <clip><near>0.15</near><far>200</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+  </world>
+</sdf>

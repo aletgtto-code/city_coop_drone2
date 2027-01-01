@@ -1,0 +1,157 @@
+# ==============================================================================
+# 文件名称：rviz/a03_assets.rviz
+# 所属步骤：A03（完成道路、建筑和灾损资产样板）
+# 功能说明：
+#   预配置全窗口 RViz2 布局（搭配 use_sim_time:=true 启动）：
+#   1. 展开 Displays、Selection、Tool Properties、Views、Time 全部 5 个面板；
+#   2. 中央 3D 视口显示 ENU 网格、原点坐标轴及 A03 状态 HUD；
+#   3. 同时在左侧/嵌入式视图中直接打开 Gazebo 机载斜视与断口近景两路实时 RGB 图像面板，
+#      确保用户执行单条命令即可同时审看 Gazebo 三维场景与多视角机载实景画面。
+# ==============================================================================
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 78
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /A03_Airborne_Cam1
+        - /A03_Fracture_Closeup1
+      Splitter Ratio: 0.5
+    Tree Height: 380
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Tool Properties
+    Expanded:
+      - /2D Goal Pose1
+      - /Publish Point1
+    Name: Tool Properties
+    Splitter Ratio: 0.58
+  - Class: rviz_common/Views
+    Expanded:
+      - /Current View1
+    Name: Views
+    Splitter Ratio: 0.5
+  - Class: rviz_common/Time
+    Experimental: false
+    Name: Time
+    SyncMode: 0
+    SyncSource: ""
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.35
+      Cell Size: 2
+      Class: rviz_default_plugins/Grid
+      Color: 150; 155; 165
+      Enabled: true
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Name: ENU_Grid_2m
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/Axes
+      Enabled: true
+      Length: 2.5
+      Name: ENU_Origin_Axes
+      Radius: 0.06
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: A03_Airborne_Cam
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /a03/cam/airborne_oblique
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: A03_Fracture_Closeup
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /a03/cam/closeup_fracture
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 34; 40; 48
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+      Line color: 128; 128; 0
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 24.0
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Focal Point:
+        X: 0.0
+        Y: 0.0
+        Z: 2.0
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.05
+      Pitch: 0.58
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 0.90
+    Saved: ~
+Window Geometry:
+  A03_Airborne_Cam:
+    collapsed: false
+  A03_Fracture_Closeup:
+    collapsed: false
+  Displays:
+    collapsed: false
+  Height: 920
+  Hide Left Dock: false
+  Hide Right Dock: false
+  Selection:
+    collapsed: false
+  Time:
+    collapsed: false
+  Tool Properties:
+    collapsed: false
+  Views:
+    collapsed: false
+  Width: 1480
+  X: 40
+  Y: 30

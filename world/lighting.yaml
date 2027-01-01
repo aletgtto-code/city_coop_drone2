@@ -1,0 +1,44 @@
+schema_version: '1.0'
+step: A03
+renderer_backend: Ogre2 (Ignition Gazebo Fortress 6.18.0)
+sun_light:
+  name: sun_daylight_disaster_urban
+  type: directional
+  cast_shadows: true
+  azimuth_deg: 135.0
+  elevation_deg: 52.0
+  direction_enu:
+  - -0.435
+  - 0.435
+  - -0.788
+  diffuse_rgb:
+  - 0.95
+  - 0.92
+  - 0.86
+  specular_rgb:
+  - 0.35
+  - 0.34
+  - 0.32
+  intensity_note: 午后偏斜日光，能在地面清晰投射路缘石、门洞、断墙与车辆长短层次阴影
+scene_environment:
+  ambient_rgb:
+  - 0.5
+  - 0.51
+  - 0.54
+  sky_background_rgb:
+  - 0.68
+  - 0.79
+  - 0.9
+  shadows_enabled: true
+  grid_visible_in_showcase: false
+exposure_baseline:
+  camera_encoding: R8G8B8
+  target_mean_luminance_0_255:
+  - 80
+  - 175
+  max_saturated_white_ratio: 0.08
+  max_crushed_black_ratio: 0.08
+  near_clip_m: 0.15
+  far_clip_m: 250.0
+  horizontal_fov_rad: 1.22
+texture_packs_count: 13

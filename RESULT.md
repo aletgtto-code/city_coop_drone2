@@ -4,57 +4,57 @@
 
 ---
 
-## 最新完成步骤：A02（R01）— 确定街区总图、道路高程与路线族
+## 最新完成步骤：A03（R01）— 完成道路、建筑和灾损资产样板
 
-### 1. 本步新增与改动文件清单（均隔离于 `/home/a/city_coop_drone/execute/subject2/` 与 `/home/a/city_coop_drone/review/subject2_review/A02/R01/`）
+### 1. 本步新增与改动文件清单（均隔离于 `/home/a/city_coop_drone/execute/subject2/` 与 `/home/a/city_coop_drone/review/subject2_review/A03/R01/`）
 
-- **灾前路面高程、街区与路线族资产**：
-  - `/home/a/city_coop_drone/execute/subject2/world/base/road_surface.npz`（0.5 m 分辨率 `241×321` 灾前路面高程与道路掩码）
-  - `/home/a/city_coop_drone/execute/subject2/world/base/road_surface.yaml`（高程网格格式与光滑坡道解析公式元数据）
-  - `/home/a/city_coop_drone/execute/subject2/world/zones.yaml`（160×120 m 路网、14 栋建筑、四类灾损区、4 处等待区、3 处恢复段、起终缓冲、双机初位与 P1/P2 冲突对）
-  - `/home/a/city_coop_drone/execute/subject2/routes/anchors.yaml`（L1–L5 开发路线与 L6 隔离未见路线生成器）
-- **三维街区总图、全窗口 RViz2 与逐块注释代码**：
-  - `/home/a/city_coop_drone/execute/subject2/world/a02_site_layout.sdf`
-  - `/home/a/city_coop_drone/execute/subject2/rviz/a02_site_layout.rviz`
-  - `/home/a/city_coop_drone/execute/subject2/scripts/a02_build_site_and_routes.py`
-  - `/home/a/city_coop_drone/execute/subject2/scripts/a02_viz_node.py`
-  - `/home/a/city_coop_drone/execute/subject2/scripts/a02_launch_all.sh`
-  - `/home/a/city_coop_drone/execute/subject2/scripts/a02_verify_layout.py`
-  - `/home/a/city_coop_drone/execute/subject2/docs/methods/A02.md`
+- **资产库、台账与光照基准**：
+  - `/home/a/city_coop_drone/execute/subject2/world/assets/textures/`（13 套 × 3 通道 = 39 张 512×512 PBR 贴图）
+  - `/home/a/city_coop_drone/execute/subject2/world/assets/meshes/`（21 个带 UV 与顶点法线的非方块 OBJ 网格）
+  - `/home/a/city_coop_drone/execute/subject2/world/assets/catalog.csv`（14 类资产米制台账，显式分离碰撞与遮挡几何）
+  - `/home/a/city_coop_drone/execute/subject2/world/lighting.yaml`（日照、阴影、环境与曝光基准）
+- **样板世界、全窗口 RViz2 与逐块注释代码**：
+  - `/home/a/city_coop_drone/execute/subject2/world/a03_asset_showcase.sdf`
+  - `/home/a/city_coop_drone/execute/subject2/rviz/a03_assets.rviz`
+  - `/home/a/city_coop_drone/execute/subject2/scripts/a03_generate_assets.py`
+  - `/home/a/city_coop_drone/execute/subject2/scripts/a03_launch_all.sh`
+  - `/home/a/city_coop_drone/execute/subject2/scripts/a03_capture_and_verify.py`
+  - `/home/a/city_coop_drone/execute/subject2/docs/methods/A03.md`
   - `/home/a/city_coop_drone/execute/subject2/RESULT.md`
-- **A02 R01 验收证据**：
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/site_plan.png`
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/split_manifest.csv`
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/verify_a02.log`
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/checks.csv`
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/manifest.yaml`
-  - `/home/a/city_coop_drone/review/subject2_review/A02/R01/request.md`
+- **A03 R01 验收证据**：
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/materials/{top_down,closeup_fracture,closeup_curb_road,airborne_oblique}.png`
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/scale_overlay.png`
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/verify_a03.log`
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/checks.csv`
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/manifest.yaml`
+  - `/home/a/city_coop_drone/review/subject2_review/A03/R01/request.md`
 
-### 2. A02 简要实测结果（与 `A02/R01/verify_a02.log` 及 `checks.csv` 严格一致）
+### 2. A03 简要实测结果（与 `A03/R01/verify_a03.log` 及 `checks.csv` 严格一致）
 
-1. **街区与灾前道路高程**：构建 `160 m × 120 m` 城市街区（2 条平行主干道 + 3 条横向连接路 + 1 条中东支路 + 14 栋 19–28 m 建筑），东连接路光滑坡道峰值 `1.60 m`、`road_surface.npz`（`241×321`）相邻步最大高差 `[0.0832, 0.0523] m`，`world/a02_site_layout.sdf` 校验 `Valid.`。
-2. **走廊净空与不穿楼**：全部 17 条路线（L1–L5 + 12 条 L6 未见路线）至建筑最小水平距离 `8.0 m`，兼容 5.0 m 最大走廊半宽变体后仍余 `3.0 m` 安全余量。
-3. **四区与路线划分零重复**：`site_plan.png`（`281,553` 字节）清晰标定四区（`Z1_WALL`～`Z4_SEQUENCE`）、等待区、恢复段、双机初位（`L z=2 m / H z=20 m`）及全部路线终点；`split_manifest.csv` 中 L1–L5 开发集（5 条）与 L6 隔离测试集（12 条，种子 `6001..6012`）拓扑签名零重合、全唯一。
-4. **三维视线遮挡冲突证明**：在 H 合法高度带 `15–25 m`（建筑外扩 2 m）穷举扫描 `2,689` 个合法机位，仅见 `P1` 共 `443` 个、仅见 `P2` 共 `704` 个、**同时见 `P1` 与 `P2` 为 `0` 个**。
-5. **一键全窗口可视化、`y` 键触发与三退出路径零残留**：`scripts/a02_launch_all.sh` 打开 Gazebo 街区总图 + `use_sim_time:=true` 全窗口 RViz2 后保持暂停（输入 `n` 时钟 `0.0 s`），输入 `y` 后推进仿真；`SIGINT`、`q`、`--duration 2` 及 GUI 退出后残留进程数均为 `0`。
+1. **资产台账、贴图与接地校验**：`catalog.csv` 共 `14` 类资产（来源/许可/尺寸/碰撞与遮挡分离几何全齐）；`21` 个 OBJ 网格全部合法且独立落地资产 `floating_or_sunk=[]`；`39` 张 PBR 贴图零纯色退化。
+2. **米制参照尺寸误差（门槛 ≤5%）**：道路宽 `12.000 m (0.00%)`、路缘高 `0.180 m (0.00%)`、门洞宽 `1.200 m (0.00%)`、门洞高 `2.200 m (0.00%)`、参考车长 `4.580 m (1.778%)`、车宽 `1.800 m (0.00%)`、车高 `1.500 m (0.00%)`。
+3. **Ignition Gazebo Ogre2 实景渲染**：4 视角原图清晰呈现沥青骨料裂缝、斑马线/双黄线、0.18 m 倒角路缘石、真三维凹入玻璃窗与 1.2×2.2 m 门洞、锯齿断裂残墙与弯曲锈蚀钢筋、支墩支撑的倾斜断板、分级碎石粉尘堆、参考轿车、行道树与阴影；平均亮度 `[87.25, 118.68, 91.27, 106.79]`，洋红缺贴图 `0.00000`，过曝 `0.0%`。
+4. **一键全窗口启动、`y` 键触发与零残留**：输 `n` 时 `0.0 s` 保持暂停，输 `y` 后推进至 `1.32 s`；`SIGINT (130)`、`q (0)`、`--duration 2 (0)` 及 GUI 退出后残留进程数均为 `0`。
 
-### 3. 单条 Ubuntu 终端运行命令（A02）
+### 3. 单条 Ubuntu 终端运行命令（A03）
 
-> **运行效果**：一条命令同时打开 **Ignition Gazebo Fortress 160×120 m 三维街区总图** 与 **预配置全窗口 RViz2**（启用 `use_sim_time:=true`，默认展开全部 5 个面板并显示 14 栋建筑、四类灾损区、恢复段、L1–L5 三维 2 m 基准路线与 P1/P2 冲突点）。打开后保持**暂停状态**，在终端输入 `y` 并按回车后才正式开始仿真（输入 `q` 或 `Ctrl+C` 一键递归清理全部进程）。
+> **运行效果**：一条命令同时打开 **Ignition Gazebo Fortress 资产样板（Ogre2 实景 PBR 材质）** 与 **预配置全窗口 RViz2**（含 5 个面板及两路实时 Gazebo 相机画面）。打开后保持**暂停状态**，在终端输入 `y` 并按回车后才正式解除暂停开始仿真（输入 `q` 或 `Ctrl+C` 一键递归清理全部进程）。
 
 ```bash
-cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh
+cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh
 ```
 
-### 4. A02 独立自动化验收复核命令（供 Reviewer 复测）
+### 4. A03 独立自动化复核命令
 
 ```bash
-cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a02_verify_layout.py --log /home/a/city_coop_drone/review/subject2_review/A02/R01/verify_a02.log
+cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a03_capture_and_verify.py --log /home/a/city_coop_drone/review/subject2_review/A03/R01/verify_a03.log
 ```
 
 ---
 
 ## 已通过并归档步骤历史
 
-- **A01（R02，已通过验收并推送 `city_coop_drone2` · 提交 `333c2cf` · 标签 `step-A01-R02`）**：冻结任务边界、三目录隔离、Ignition Gazebo Fortress 6.18.0 引擎选型、`config/criteria.yaml`、`env/versions.lock`、硬件待核实矩阵及空引擎双次冷启动/三退出路径零残留。
+- **A02（R01，已通过验收并推送 `city_coop_drone2` · 提交 `094f1b2` · 标签 `step-A02-R01`）**：160×120 m 街区总图、光滑坡道高程场、四类灾损区/等待/恢复段、L1–L5 与 L6 零重复签名划分及三维遮挡冲突证明。
+  - A02 单条终端运行命令：`cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh`
+- **A01（R02，已通过验收并推送 `city_coop_drone2` · 提交 `333c2cf` · 标签 `step-A01-R02`）**：任务边界冻结、引擎选型、起步参数表、硬件矩阵与空引擎冷启动/三退出路径零残留。
   - A01 单条终端运行命令：`cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a01_launch_all.sh`

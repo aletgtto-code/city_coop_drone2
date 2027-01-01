@@ -1,0 +1,421 @@
+# ==============================================================================
+# 文件名称：config/criteria.yaml
+# 所属步骤：A01（冻结任务边界、工程入口与技术假设）
+# 功能说明：
+#   集中登记本项目（subject2）全部起步技术参数与验收判据。
+#   依据计划文档 V1.1 第 2 节与第 2.1 节要求：
+#   1. 已定死的是任务边界（只研究导航、无探查覆盖奖励）与 2.0 m 近地高度基准；
+#   2. 其余尺寸、频率、速度、门限、样本量、地图与训练参数均为仿真起步建议，
+#      必须按各校准步骤（A08~F05）实测后冻结，严禁用正式测试结果倒推合格线；
+#   3. 每个参数均显式记录：名称(name)、单位(unit)、建议值(value)、来源(source)、
+#      适用场景(applicable_scenarios)、校准样本(calibration_sample)、
+#      冻结步骤(freeze_step)与版本(version)。
+# ==============================================================================
+
+schema_version: "1.0"
+plan_version: "V1.1"
+created_step: "A01"
+created_time_bjt: "2027-01-01T20:30:00+08:00"
+status: "initial_draft_a01"
+
+# ==================== 第一部分：世界坐标系、引擎与仿真时间 ====================
+world_and_time:
+  coordinate_frame_world:
+    name: "世界局部坐标系约定"
+    unit: "枚举(ENU)"
+    value: "ENU_East_North_Up"
+    source: "计划第2.1节"
+    applicable_scenarios: ["A01-G05"]
+    calibration_sample: "A01 空引擎 ENU 原点标尺验证"
+    freeze_step: "A01"
+    version: "v1.0-a01"
+  coordinate_frame_body:
+    name: "机体局部坐标系约定"
+    unit: "枚举(FLU)"
+    value: "FLU_Forward_Left_Up"
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08 动力学阶跃响应试验"
+    freeze_step: "A08"
+    version: "v0.1-draft"
+  sim_step_size:
+    name: "物理仿真主步长"
+    unit: "s"
+    value: 0.01
+    source: "计划第2.1节与A01空引擎验证"
+    applicable_scenarios: ["A01-G05"]
+    calibration_sample: "A01双次冷启动、A08-A10穿模与制动校准"
+    freeze_step: "A10"
+    version: "v0.1-draft"
+  low_uav_decision_freq:
+    name: "近地机 L 决策频率"
+    unit: "Hz"
+    value: 10.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08-A10 时间同步与制动测试"
+    freeze_step: "A10"
+    version: "v0.1-draft"
+  high_uav_decision_freq:
+    name: "高空机 H 决策频率"
+    unit: "Hz"
+    value: 5.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08-A10 与 E01 双机异步闭环"
+    freeze_step: "A10"
+    version: "v0.1-draft"
+  camera_frame_rate:
+    name: "机载相机仿真帧率"
+    unit: "Hz"
+    value: 10.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A09-G05"]
+    calibration_sample: "A09 四区 12 组同刻渲染与无头吞吐测试"
+    freeze_step: "A09"
+    version: "v0.1-draft"
+
+# ==================== 第二部分：机体包络与安全间距 ====================
+vehicle_and_safety:
+  clearance_static_obstacle:
+    name: "机体外表面至静态障碍物最小安全余距"
+    unit: "m"
+    value: 0.30
+    source: "计划第2.1节（含桨叶扫掠保守包络外表面）"
+    applicable_scenarios: ["A04-A12", "B03-G05"]
+    calibration_sample: "A08 跟踪误差与制动试验、A11 通行性核查"
+    freeze_step: "A11"
+    version: "v0.1-draft"
+  clearance_dynamic_agent:
+    name: "机体外表面至仿真人车最小安全余距"
+    unit: "m"
+    value: 1.50
+    source: "计划第2.1节"
+    applicable_scenarios: ["A06-A12", "B03-G05"]
+    calibration_sample: "A08 制动试验与 A06/A11 动态等待窗口核查"
+    freeze_step: "A11"
+    version: "v0.1-draft"
+  clearance_inter_uav:
+    name: "双机外表面之间最小安全间距"
+    unit: "m"
+    value: 2.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08 双机相向接近测试与 A10 扫掠检验"
+    freeze_step: "A10"
+    version: "v0.1-draft"
+  hover_drift_10s_max:
+    name: "10秒悬停最大允许位置漂移"
+    unit: "m"
+    value: 0.20
+    source: "计划第3节A08建议值"
+    applicable_scenarios: ["A08"]
+    calibration_sample: "A08 悬停稳定性测试"
+    freeze_step: "A08"
+    version: "v0.1-draft"
+
+# ==================== 第三部分：近地机 L 三维走廊与高度基准 ====================
+low_uav_corridor:
+  reference_altitude_above_road:
+    name: "近地机相对灾前原始路面固定高度基准"
+    unit: "m"
+    value: 2.00
+    source: "计划第1节与第2节（已定死任务基准）"
+    applicable_scenarios: ["A02-G05"]
+    calibration_sample: "任务硬约定，B01逐点核高差<=0.01 m"
+    freeze_step: "A01"
+    version: "v1.0-locked"
+  corridor_half_width:
+    name: "近地走廊横向半宽起步值（A02/B01另测4~5m变体）"
+    unit: "m"
+    value: 3.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["A02-G05"]
+    calibration_sample: "A02 道路尺度、A11 与 B01 曲率与侧绕可达性校准"
+    freeze_step: "B01"
+    version: "v0.1-draft"
+  corridor_height_min:
+    name: "近地走廊相对原路面最低允许高度"
+    unit: "m"
+    value: 1.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["A05", "A11", "B01-G05"]
+    calibration_sample: "A05 下穿通道与 A11 通行性校验"
+    freeze_step: "B01"
+    version: "v0.1-draft"
+  corridor_height_max:
+    name: "近地走廊相对原路面最高允许高度"
+    unit: "m"
+    value: 10.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["A04-A12", "B01-G05"]
+    calibration_sample: "A04 高墙侧绕分界与 B01 走廊冻结"
+    freeze_step: "B01"
+    version: "v0.1-draft"
+  centerline_sample_spacing:
+    name: "参考中心线沿弧长等距采样间隔"
+    unit: "m"
+    value: 1.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["B01-G05"]
+    calibration_sample: "B01 曲线审计"
+    freeze_step: "B01"
+    version: "v0.1-draft"
+  ordered_gate_spacing_straight:
+    name: "直线段有序截面门间距（弯道加密）"
+    unit: "m"
+    value: 5.00
+    source: "计划第2.1节"
+    applicable_scenarios: ["B01-G05"]
+    calibration_sample: "B01 与 B02 局部投影与门序反例测试"
+    freeze_step: "B02"
+    version: "v0.1-draft"
+
+# ==================== 第四部分：高空机 H 观测空间与固定云台 ====================
+high_uav_observation:
+  altitude_band_min:
+    name: "高空机相对原路面观测高度带下限"
+    unit: "m"
+    value: 15.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A07-G05"]
+    calibration_sample: "A09 双视角遮挡与建筑防碰撞核验"
+    freeze_step: "A09"
+    version: "v0.1-draft"
+  altitude_band_max:
+    name: "高空机相对原路面观测高度带上限"
+    unit: "m"
+    value: 25.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A07-G05"]
+    calibration_sample: "A09 双视角遮挡与街区限高核验"
+    freeze_step: "A09"
+    version: "v0.1-draft"
+  gimbal_learning_enabled:
+    name: "核心主线是否启用云台俯仰联合学习"
+    unit: "布尔"
+    value: false
+    source: "计划第1节与第10.2节（核心主线固定云台，云台学习仅在可选扩展X02开启）"
+    applicable_scenarios: ["A01-G05"]
+    calibration_sample: "A01 任务边界冻结项"
+    freeze_step: "A01"
+    version: "v1.0-locked"
+
+# ==================== 第五部分：速度、结束条件、回归与超时 ====================
+kinematics_and_termination:
+  low_uav_v_xy_max:
+    name: "近地机水平速度上限"
+    unit: "m/s"
+    value: 3.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08 制动试验与 B03-B07 脚本校准"
+    freeze_step: "B07"
+    version: "v0.1-draft"
+  low_uav_v_z_max:
+    name: "近地机升降速度上限"
+    unit: "m/s"
+    value: 1.5
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08 升降阶跃与制动试验"
+    freeze_step: "B07"
+    version: "v0.1-draft"
+  high_uav_v_xy_max:
+    name: "高空机水平速度上限"
+    unit: "m/s"
+    value: 5.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["A08-G05"]
+    calibration_sample: "A08 动力学标定与 E02 领飞跟踪"
+    freeze_step: "B07"
+    version: "v0.1-draft"
+  nominal_cruise_speed:
+    name: "超时公式参考巡航速度 v_nom"
+    unit: "m/s"
+    value: 1.5
+    source: "计划第2.1节（超时公式 3*S/v_nom + 20 s）"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03-B07 含等待可行脚本"
+    freeze_step: "B07"
+    version: "v0.1-draft"
+  terminal_arc_tol:
+    name: "末端剩余弧长容差"
+    unit: "m"
+    value: 0.50
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 终止状态测试集"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  terminal_pos_3d_tol:
+    name: "末端三维位置距离容差"
+    unit: "m"
+    value: 0.50
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 终止状态测试集"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  terminal_speed_tol:
+    name: "末端稳定速度阈值"
+    unit: "m/s"
+    value: 0.20
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 终止状态测试集"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  terminal_hold_duration:
+    name: "末端稳定连续保持时间"
+    unit: "s"
+    value: 2.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 终止状态测试集"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  return_band_half_width:
+    name: "安全回归高度参考带半宽（2 ± 0.5 m）"
+    unit: "m"
+    value: 0.50
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 标准安全回归段校准"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  return_max_window_sec:
+    name: "进入安全回归段后回到参考带的最大允许时间"
+    unit: "s"
+    value: 5.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 标准安全回归段校准"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+  return_hold_sec:
+    name: "回到参考带后连续保持时长"
+    unit: "s"
+    value: 1.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["B03-G05"]
+    calibration_sample: "B03 标准安全回归段校准"
+    freeze_step: "B03"
+    version: "v0.1-draft"
+
+# ==================== 第六部分：共享地图与动态时效 ====================
+shared_map_and_freshness:
+  grid_resolution:
+    name: "全局 2.5D 稀疏分块地图水平分辨率"
+    unit: "m"
+    value: 0.25
+    source: "计划第2.1节"
+    applicable_scenarios: ["C01-G05"]
+    calibration_sample: "C01-C03 窄通道与高度投影测试"
+    freeze_step: "C05"
+    version: "v0.1-draft"
+  local_crop_length:
+    name: "近地机前向局部地图裁片长度"
+    unit: "m"
+    value: 24.0
+    source: "计划第2.1节（24 x 16 m）"
+    applicable_scenarios: ["C06-G05"]
+    calibration_sample: "C06 转弯裁片与前视制动距离核验"
+    freeze_step: "C06"
+    version: "v0.1-draft"
+  local_crop_width:
+    name: "近地机前向局部地图裁片宽度"
+    unit: "m"
+    value: 16.0
+    source: "计划第2.1节（24 x 16 m）"
+    applicable_scenarios: ["C06-G05"]
+    calibration_sample: "C06 转弯裁片与侧绕范围核验"
+    freeze_step: "C06"
+    version: "v0.1-draft"
+  dynamic_ttl_candidates:
+    name: "动态信息有效期 T_valid 候选值集合"
+    unit: "s"
+    value: [0.5, 1.0, 2.0, 4.0]
+    source: "计划第2.1节"
+    applicable_scenarios: ["C05-G05"]
+    calibration_sample: "C05 预测误差与过期时间线扫描"
+    freeze_step: "C05"
+    version: "v0.1-draft"
+  dynamic_forecast_horizon:
+    name: "动态目标短时占用预测窗口"
+    unit: "s"
+    value: 5.0
+    source: "计划第2.1节"
+    applicable_scenarios: ["C04-G05"]
+    calibration_sample: "C04 动态目标追踪预测误差评估"
+    freeze_step: "C05"
+    version: "v0.1-draft"
+
+# ==================== 第七部分：训练与正式评测样本量 ====================
+training_and_evaluation:
+  dev_episodes_per_category:
+    name: "开发验证每类固定评估回合数"
+    unit: "回合"
+    value: 20
+    source: "计划第2.1节"
+    applicable_scenarios: ["D02-F05"]
+    calibration_sample: "D01 预算估算与 F05 协议冻结"
+    freeze_step: "F05"
+    version: "v0.1-draft"
+  formal_training_seeds:
+    name: "正式对比建议独立训练种子数"
+    unit: "个"
+    value: 5
+    source: "计划第2.1节"
+    applicable_scenarios: ["F05-G05"]
+    calibration_sample: "D01 算力预算与 F05 开发集方差分析"
+    freeze_step: "F05"
+    version: "v0.1-draft"
+  formal_env_seeds_per_cell:
+    name: "正式测试每测试单元环境种子数"
+    unit: "个"
+    value: 30
+    source: "计划第2.1节"
+    applicable_scenarios: ["G01-G05"]
+    calibration_sample: "F05 检验功效估算与协议封存"
+    freeze_step: "F05"
+    version: "v0.1-draft"
+
+# ==================== 第八部分：A01 引擎冷启动与交互式启动判据 ====================
+a01_engine_acceptance:
+  cold_start_repetitions:
+    name: "A01 空引擎独立冷启动复测次数"
+    unit: "次"
+    value: 2
+    source: "计划第3节A01验收要求"
+    applicable_scenarios: ["A01"]
+    calibration_sample: "A01 R01 冷启动实测"
+    freeze_step: "A01"
+    version: "v1.0-a01"
+  initial_paused_clock_max:
+    name: "暂停态启动后允许的最大初始时钟值（验证输入y前不仿真）"
+    unit: "s"
+    value: 0.01
+    source: "计划V1.1第1.2节第6条（打开先不仿真，待输入y触发）"
+    applicable_scenarios: ["A01-G05"]
+    calibration_sample: "A01 R01 暂停态与y触发实测"
+    freeze_step: "A01"
+    version: "v1.0-a01"
+  min_advance_duration_sec:
+    name: "A01 解除暂停后最小仿真时钟推进验证时长"
+    unit: "s"
+    value: 0.80
+    source: "计划第3节A01验收要求"
+    applicable_scenarios: ["A01"]
+    calibration_sample: "A01 R01 步进实测"
+    freeze_step: "A01"
+    version: "v1.0-a01"
+  post_reset_clock_max_sec:
+    name: "A01 重置后单步探针允许的最大仿真时钟（验证归零重置）"
+    unit: "s"
+    value: 0.05
+    source: "计划第3节A01验收要求"
+    applicable_scenarios: ["A01"]
+    calibration_sample: "A01 R01 重置实测"
+    freeze_step: "A01"
+    version: "v1.0-a01"

@@ -1,0 +1,57 @@
+# ==============================================================================
+# 文件名称：env/versions.lock
+# 所属步骤：A01（冻结任务边界、工程入口与技术假设）
+# 功能说明：
+#   锁定本机 Ubuntu 22.04 + ROS 2 Humble + Ignition Gazebo Fortress 6.18.0 软硬件版本，
+#   记录算力、显存、存储容量及关键依赖精确版本号，供后续所有步骤与独立复现核对。
+# 采集时间（北京时间）：2027-01-01 20:27:30 UTC+8
+# ==============================================================================
+
+[host_platform]
+os = "Ubuntu 22.04.5 LTS (jammy)"
+kernel = "Linux 6.8.0-163-generic x86_64"
+cpu_cores = 16
+ram_total = "15 GiB"
+ram_available_at_a01 = "9.8 GiB"
+disk_mount = "/"
+disk_total = "174 GiB"
+disk_available_at_a01 = "90 GiB"
+display_server = "Xorg (DISPLAY=:0)"
+
+[gpu_and_driver]
+gpu_model = "NVIDIA GeForce RTX 3050 Ti Laptop GPU"
+vram_total_mib = 4096
+nvidia_driver = "595.112.13"
+cuda_runtime_driver = "13.2"
+
+[simulation_engine]
+engine_name = "Ignition Gazebo Fortress"
+engine_cli = "ign gazebo"
+engine_version = "6.18.0"
+libignition_gazebo6 = "6.18.0-1~jammy"
+libignition_physics5 = "5.4.0-1~jammy"
+libignition_rendering6 = "6.6.4-1~jammy"
+libignition_sensors6 = "6.9.0-1~jammy"
+libignition_transport11 = "11.4.2-1~jammy"
+libignition_msgs8 = "8.7.1-1~jammy"
+libsdformat12 = "12.9.0-1~jammy"
+
+[ros2_and_visualization]
+ros2_distro = "humble"
+ros_humble_rviz2 = "11.2.29-1jammy.20260916.003100"
+ros_humble_ros_gz = "0.244.26-1jammy.20260916.004151"
+ros_humble_ros_gz_bridge = "0.244.27-1jammy.20261110.110817"
+ros_humble_ros_gz_sim = "0.244.26-1jammy.20260907.235058"
+ros_humble_ros_ign_gazebo = "0.244.27-1jammy.20261110.113656"
+ros_humble_ros_ign_bridge = "0.244.27-1jammy.20261111.084618"
+
+[python_runtime]
+python = "3.10.12"
+numpy = "1.21.5"
+pyyaml = "5.4.1"
+matplotlib = "3.5.1"
+scipy = "1.8.0"
+opencv_python = "4.5.4"
+pillow = "9.0.1"
+rclpy = "installed (ROS 2 Humble)"
+torch = "NOT_INSTALLED_AT_A01 (planned for Stage D installation and re-lock in D01)"

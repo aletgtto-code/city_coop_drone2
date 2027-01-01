@@ -1,0 +1,131 @@
+<?xml version="1.0" ?>
+<!--
+================================================================================
+文件名称：world/a01_empty_engine.sdf
+所属步骤：A01（冻结任务边界、工程入口与技术假设）
+功能说明：
+  1. 为 subject2 工程提供最精简、纯净的 Ignition Gazebo Fortress 6.18.0 空引擎测试世界；
+  2. 用于验证仿真时钟初始化（启动时默认暂停）、固定步长 0.01 s 物理推进、以及 WorldControl 服务重置；
+  3. 坐标系遵循 ENU（东 X、北 Y、天 Z），单位为国际单位制（米、秒、弧度）；
+  4. 本文件仅用于 A01 引擎冷启动与时钟推进/重置基线测试，不含任何旧场景建筑或传感器，
+     后续完整灾后街区将从 A02 起按步骤严格迭代构建。
+================================================================================
+-->
+<sdf version="1.8">
+  <world name="subject2_a01_empty">
+
+    <!-- ==================== 第一部分：物理引擎与步长配置 ==================== -->
+    <!-- 功能：配置 DART 物理求解器，锁定主步长为 0.01 s（100 Hz），实时因子目标 1.0 -->
+    <physics name="default_physics" type="dart">
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>100</real_time_update_rate>
+    </physics>
+
+    <!-- ==================== 第二部分：核心仿真系统插件 ==================== -->
+    <!-- 2.1 物理步进插件：负责刚体动力学积分与碰撞求解 -->
+    <plugin
+      filename="ignition-gazebo-physics-system"
+      name="ignition::gazebo::systems::Physics">
+    </plugin>
+    <!-- 2.2 用户指令插件：响应 WorldControl 服务（支持暂停、恢复、重置时钟与实体） -->
+    <plugin
+      filename="ignition-gazebo-user-commands-system"
+      name="ignition::gazebo::systems::UserCommands">
+    </plugin>
+    <!-- 2.3 场景广播插件：向 GUI 客户端和外部订阅者实时广播世界状态与时钟 -->
+    <plugin
+      filename="ignition-gazebo-scene-broadcaster-system"
+      name="ignition::gazebo::systems::SceneBroadcaster">
+    </plugin>
+
+    <!-- ==================== 第三部分：环境光与平行太阳光 ==================== -->
+    <!-- 功能：设置中性日光照明与柔和阴影，避免界面过暗或过曝 -->
+    <scene>
+      <ambient>0.45 0.45 0.45 1.0</ambient>
+      <background>0.72 0.80 0.88 1.0</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <light type="directional" name="sun_a01">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 30 0 0 0</pose>
+      <diffuse>0.90 0.88 0.84 1</diffuse>
+      <specular>0.25 0.25 0.25 1</specular>
+      <attenuation>
+        <range>500</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.45 0.25 -0.86</direction>
+    </light>
+
+    <!-- ==================== 第四部分：标准 ENU 地面参考基准面 ==================== -->
+    <!-- 功能：提供 Z=0 的原始基准地平面（200m x 200m），供视觉定位与物理重力接触检验 -->
+    <model name="reference_ground_plane">
+      <static>true</static>
+      <link name="ground_link">
+        <!-- 碰撞体：Z=0 无限平面法向 +Z -->
+        <collision name="ground_collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>200 200</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>1.0</mu>
+                <mu2>1.0</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <!-- 可视面：柔和浅灰大地基底，用于观察 ENU 原点与阴影 -->
+        <visual name="ground_visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>200 200</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.36 0.38 0.40 1</ambient>
+            <diffuse>0.46 0.48 0.50 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 第五部分：ENU 原点标定坐标指示标 ==================== -->
+    <!-- 功能：在世界原点 (0,0,0) 放置低高度三轴参照指示（红X东、绿Y北、蓝Z天），用于核验 ENU 方向 -->
+    <model name="enu_origin_beacon">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="beacon_link">
+        <!-- X 轴（正东，红色，长 2.0 m） -->
+        <visual name="axis_x_east">
+          <pose>1.0 0 0.04 0 1.5707963 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.15 0.15 1</ambient><diffuse>0.90 0.20 0.20 1</diffuse></material>
+        </visual>
+        <!-- Y 轴（正北，绿色，长 2.0 m） -->
+        <visual name="axis_y_north">
+          <pose>0 1.0 0.04 -1.5707963 0 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>0.15 0.80 0.20 1</ambient><diffuse>0.20 0.85 0.25 1</diffuse></material>
+        </visual>
+        <!-- Z 轴（正天，蓝色，高 2.0 m，与近地基准高度 2m 同尺参照） -->
+        <visual name="axis_z_up_2m">
+          <pose>0 0 1.0 0 0 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>2.0</length></cylinder></geometry>
+          <material><ambient>0.15 0.35 0.90 1</ambient><diffuse>0.20 0.45 0.95 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>

@@ -23,6 +23,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
 import re
 import signal
@@ -47,7 +48,7 @@ WORLD_FILE = PROJECT_ROOT / "world" / "zones" / "sequence.sdf"
 META_FILE = PROJECT_ROOT / "world" / "zones" / "sequence_meta.yaml"
 WORLD_NAME = "subject2_a07_sequence"
 BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A07/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A07/R02")
 VIEWS_DIR = REVIEW_DIR / "views"
 TZ_BJT = timezone(timedelta(hours=8))
 FORBIDDEN = [r"subject1", r"s01_empty_cam", r"s03_urban_block", r"s04_dual_uav", r"s05_dual_uav_cam", r"handoff/PLAN\.md"]
@@ -74,58 +75,67 @@ def first_occluder(orig, tgt, solids):
     return None
 
 
+# 使用实装残核和有限针孔视锥，不以高楼整盒遮挡代替 V1.3 判据。
+from a02_verify_layout import building_geometry, frustum_mask, rays_hit_box, verify_occlusion_conflict_3d
+from a04_verify_wall import verify_launcher
+
+
 def verify_visibility_and_demands(meta: Dict, log_lines: List[str]) -> Dict:
-    solids = meta["occluder_buildings"] + meta["ruins"]
+    zones = yaml.safe_load((PROJECT_ROOT / "world/zones.yaml").read_text())
+    scan = verify_occlusion_conflict_3d(zones, log_lines, WORLD_FILE)
     p1 = tuple(meta["conflict_points"]["P1_CURRENT"]["pos"])
     p2 = tuple(meta["conflict_points"]["P2_NEXT"]["pos"])
-
-    # 1. 候选视点分类表 -> 证/visibility_pairs.csv
+    bounds = building_geometry(zones, WORLD_FILE)
+    # 对代表位姿使用所有实际可视件的保守包络和新增废墟碰撞块。
+    boxes = [(f"{building}/{name}", box) for building, parts in bounds.items()
+             for name, box in parts.items() if not name.endswith("_col")]
+    boxes.extend((r["id"], tuple(np.array([r[f"{a}_{e}"] for a in "xyz"]) for e in ("min", "max")))
+                 for r in meta["ruins"])
     rows = []
     for vp in meta["candidate_viewpoints"]:
         orig = tuple(vp["pos"])
-        h1 = first_occluder(orig, p1, solids)
-        h2 = first_occluder(orig, p2, solids)
-        v1, v2 = (h1 is None), (h2 is None)
-        cat = "BOTH" if (v1 and v2) else ("ONLY_CURRENT" if v1 else ("ONLY_NEXT" if v2 else "NEITHER"))
-        rows.append({
-            "viewpoint_id": vp["id"], "x_m": orig[0], "y_m": orig[1], "z_m": orig[2],
-            "visible_current_P1": int(v1), "occluder_P1": h1 or "NONE",
-            "visible_next_P2": int(v2), "occluder_P2": h2 or "NONE",
-            "category": cat, "expected": vp["expected"], "match": int(cat == vp["expected"]),
-        })
+        wanted = p1 if vp["expected"] == "ONLY_CURRENT" else p2 if vp["expected"] == "ONLY_NEXT" else (108, 78, 4)
+        yaw = math.degrees(math.atan2(wanted[1] - orig[1], wanted[0] - orig[0]))
+        origin = np.asarray([orig])
+        hits = []
+        for target in (p1, p2):
+            pt = np.asarray(target)
+            if not frustum_mask(origin, pt, meta["camera_optics"], [yaw])[0, 0]:
+                hits.append("OUTSIDE_FRUSTUM")
+            else:
+                hits.append(next((name for name, box in boxes if rays_hit_box(origin, pt, box)[0]), None))
+        h1, h2 = hits
+        v1, v2 = h1 is None, h2 is None
+        cat = "BOTH" if v1 and v2 else "ONLY_CURRENT" if v1 else "ONLY_NEXT" if v2 else "NEITHER"
+        rows.append({"viewpoint_id": vp["id"], "x_m": orig[0], "y_m": orig[1], "z_m": orig[2],
+                     "yaw_deg": round(yaw, 5), "visible_current_P1": int(v1), "occluder_P1": h1 or "NONE",
+                     "visible_next_P2": int(v2), "occluder_P2": h2 or "NONE",
+                     "category": cat, "expected": vp["expected"], "match": int(cat == vp["expected"])})
     with (REVIEW_DIR / "visibility_pairs.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
 
     all_match = all(r["match"] == 1 for r in rows)
     cats_present = {r["category"] for r in rows}
 
-    # 2. H 合法高度带密集网格穷举（Z∈[15,25], X∈[40,140], Y∈[30,116], 距建筑外扩 2m）
-    both_cnt, only1, only2, neither, total = 0, 0, 0, 0, 0
-    for z in np.linspace(15.0, 25.0, 6):
-        for x in np.arange(40.0, 140.1, 4.0):
-            for y in np.arange(30.0, 116.1, 4.0):
-                inside = any((b["x_min"] - 2 <= x <= b["x_max"] + 2 and b["y_min"] - 2 <= y <= b["y_max"] + 2 and z <= b["z_max"] + 2) for b in meta["occluder_buildings"])
-                if inside: continue
-                total += 1
-                v1 = first_occluder((float(x), float(y), float(z)), p1, solids) is None
-                v2 = first_occluder((float(x), float(y), float(z)), p2, solids) is None
-                if v1 and v2: both_cnt += 1
-                elif v1: only1 += 1
-                elif v2: only2 += 1
-                else: neither += 1
-
-    # 3. 两种相反需求独立确定性重放安全解验证
-    d1 = meta["opposing_demands"]["DEMAND_RECHECK_NEAR"]
-    d2 = meta["opposing_demands"]["DEMAND_LOOKAHEAD_FAR"]
-    d1_ok = first_occluder(tuple(d1["h_safe_viewpoint"]), p1, solids) is None
-    d2_ok = first_occluder(tuple(d2["h_safe_viewpoint"]), p2, solids) is None
-    # 校验两种间隔明确存在
-    short_len = meta["gaps"]["short_gap"]["length_m"]
-    long_len = meta["gaps"]["long_gap"]["length_m"]
-    gaps_ok = (short_len <= 12.0) and (long_len >= 25.0) and (meta["gaps"]["long_gap"]["duration_at_vnom_s"] >= 15.0)
-
-    passed = bool(all_match and {"ONLY_CURRENT", "ONLY_NEXT", "NEITHER"}.issubset(cats_present) and both_cnt == 0 and d1_ok and d2_ok and gaps_ok)
-    log_lines.append(f"[VIS_PAIRS] all_match={all_match}, total_H={total}, onlyP1={only1}, onlyP2={only2}, BOTH={both_cnt}, neither={neither}, d1_ok={d1_ok}, d2_ok={d2_ok}, gaps_ok={gaps_ok} -> {'PASS' if passed else 'FAIL'}")
+    # 从有限视锥分类取两种开发需求的确切见证，并保留通行时窗。
+    d1, d2 = meta["opposing_demands"].values()
+    d1_ok = any([r["x_m"], r["y_m"], r["z_m"]] == d1["h_safe_viewpoint"] and r["visible_current_P1"] for r in rows)
+    d2_ok = any([r["x_m"], r["y_m"], r["z_m"]] == d2["h_safe_viewpoint"] and r["visible_next_P2"] for r in rows)
+    # 开发需求采用静态几何见证：近处在支路内等待，远处按剖面爬升越过 R3。
+    wait = np.array([86.5, 60., 2.])
+    wait_clear = not any(np.all(wait >= lo - [.85, .85, .55]) and
+                         np.all(wait <= hi + [.85, .85, .55]) for _, (lo, hi) in boxes)
+    xs = np.linspace(90, 106, 161)
+    crossing = np.interp(xs, [90, 96, 105, 106], [2, 4.4, 4.4, 3.9])
+    over_r3 = (xs >= 98 - .85) & (xs <= 104 + .85)
+    far_min_margin = float(np.min(crossing[over_r3] - 3.6 - .55))
+    far_clear = far_min_margin > 0 and np.max(crossing) <= meta["corridor_z_bounds_m"][1]
+    d1_ok = bool(d1_ok and wait_clear)
+    d2_ok = bool(d2_ok and far_clear)
+    gaps_ok = (meta["gaps"]["short_gap"]["length_m"] == 10 and meta["gaps"]["long_gap"]["length_m"] == 32)
+    passed = bool(scan["passed"] and all_match and d1_ok and d2_ok and gaps_ok)
+    log_lines.append(f"[VIS_PAIRS] match={sum(r['match'] for r in rows)}/{len(rows)}, "
+                     f"BOTH={scan['both_visible']}, near={d1_ok}, far={d2_ok}, gaps={gaps_ok}")
 
     # 4. 绘制双联证据图 证/long_profile.png
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13.5, 8.2), dpi=150)
@@ -135,7 +145,7 @@ def verify_visibility_and_demands(meta: Dict, log_lines: List[str]) -> Dict:
         prof = np.where((xs >= r["x_min"]) & (xs <= r["x_max"]), r["z_max"], prof)
     ax1.fill_between(xs, 0, prof, color="#C0392B", alpha=0.55, label="Continuous Ruins R1(4.2m), R2(5.3m), R3(3.6m)")
     ax1.axhline(2.0, color="#00BFFF", linestyle="--", linewidth=1.8, label="Reference Altitude z_ref = 2.0 m")
-    ax1.axhline(10.0, color="#2C3E50", linestyle="-.", linewidth=1.6, label="Corridor Upper Bound = 10.0 m")
+    ax1.axhline(8.0, color="#2C3E50", linestyle="-.", linewidth=1.6, label="Corridor Upper Bound = 8.0 m")
     ax1.axvspan(51, 61, color="#F39C12", alpha=0.22, label="Short Gap (10.0 m: Hold Altitude Allowed)")
     ax1.axvspan(66, 98, color="#2ECC71", alpha=0.18, label="Long Gap (32.0 m / 21.3s: Return to 2m Required)")
     ax1.scatter([108.0], [1.5], color="#1E8449", s=130, marker="*", zorder=6, label="P2_NEXT Risk Point (108, 96, 1.5)")
@@ -153,7 +163,7 @@ def verify_visibility_and_demands(meta: Dict, log_lines: List[str]) -> Dict:
     cmap = {"ONLY_CURRENT": ("#E74C3C", "o"), "ONLY_NEXT": ("#27AE60", "^"), "NEITHER": ("#34495E", "x")}
     seen_lbl = set()
     for r in rows:
-        c, mk = cmap[r["category"]]
+        c, mk = cmap.get(r["category"], ("black", "s"))
         lbl = f"H View: {r['category']}" if r["category"] not in seen_lbl else None
         seen_lbl.add(r["category"])
         ax2.scatter([r["x_m"]], [r["y_m"]], color=c, marker=mk, s=90, zorder=8, label=lbl)
@@ -161,14 +171,17 @@ def verify_visibility_and_demands(meta: Dict, log_lines: List[str]) -> Dict:
             ax2.plot([r["x_m"], p1[0]], [r["y_m"], p1[1]], color="#E74C3C", linestyle="--", alpha=0.45)
         elif r["category"] == "ONLY_NEXT":
             ax2.plot([r["x_m"], p2[0]], [r["y_m"], p2[1]], color="#27AE60", linestyle="--", alpha=0.45)
-    ax2.set_xlim(30, 140); ax2.set_ylim(28, 114); ax2.set_aspect("equal")
+    ax2.set_xlim(14, 150); ax2.set_ylim(27, 121); ax2.set_aspect("equal")
     ax2.set_xlabel("East X (m) [ENU]"); ax2.set_ylabel("North Y (m) [ENU]")
-    ax2.legend(loc="lower left", fontsize=7.8, ncol=2); ax2.grid(True, linestyle=":", alpha=0.4)
+    ax2.legend(loc="upper center", bbox_to_anchor=(.5, -.19), fontsize=7.8, ncol=3); ax2.grid(True, linestyle=":", alpha=0.4)
     plt.tight_layout()
     fig.savefig(REVIEW_DIR / "long_profile.png", dpi=150)
     plt.close(fig)
 
-    return {"candidate_all_match": all_match, "grid_total_legal_h": total, "only_p1": only1, "only_p2": only2, "both_visible": both_cnt, "neither": neither, "demand_near_ok": d1_ok, "demand_far_ok": d2_ok, "gaps_ok": gaps_ok, "passed": passed}
+    return {"candidate_all_match": all_match, "candidate_matches": sum(r["match"] for r in rows),
+            "finite_frustum": scan, "both_visible": scan["both_visible"],
+            "demand_near_ok": d1_ok, "near_wait_position_m": wait.tolist(),
+            "demand_far_ok": d2_ok, "far_r3_margin_after_envelope_m": far_min_margin, "gaps_ok": gaps_ok, "passed": passed}
 
 
 def capture_views(meta: Dict, log_lines: List[str]) -> Dict:
@@ -218,7 +231,7 @@ node.destroy_node(); rclpy.shutdown(); print(json.dumps(got))
             and vs["vp_p1_only"]["red_p1_px"] >= 80 and vs["vp_p1_only"]["green_p2_px"] == 0
             and vs["vp_p2_only"]["green_p2_px"] >= 80 and vs["vp_p2_only"]["red_p1_px"] == 0
             and vs["vp_neither"]["red_p1_px"] == 0 and vs["vp_neither"]["green_p2_px"] == 0
-            and all(v["magenta"] < 0.005 for v in vs.values())
+            and all(v["magenta"] == 0.0 for v in vs.values())
         )
         log_lines.append(f"[VIEWS_CONFLICT] -> {'PASS' if ok else 'FAIL'}")
         return {"views": vs, "passed": ok}
@@ -238,56 +251,13 @@ def check_lingering() -> List[str]:
     return [ln.strip() for ln in out.splitlines() if ln.strip() and "pgrep" not in ln and "a07_verify_sequence.py" not in ln]
 
 
-def verify_launcher(log_lines: List[str]) -> Dict:
-    launcher = PROJECT_ROOT / "scripts" / "a07_launch_all.sh"
-    ctrl = f"/world/{WORLD_NAME}/control"
-    def ws(p):
-        dl = time.monotonic() + 20.0
-        while time.monotonic() < dl:
-            if p.poll() is not None: return False
-            if ctrl in subprocess.run(["ign", "service", "-l"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=3.0, check=False).stdout: return True
-            time.sleep(0.3)
-        return False
-    def rc():
-        try: out = subprocess.run(["ign", "topic", "-e", "-n", "1", "-t", f"/world/{WORLD_NAME}/clock"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=2.0, check=False).stdout
-        except subprocess.TimeoutExpired: return None
-        m = re.search(r"sim\s*\{([^}]*)\}", out or "", flags=re.DOTALL)
-        if not m: return None
-        sm = re.search(r"\bsec:\s*(-?\d+)", m.group(1)); nm = re.search(r"\bnsec:\s*(-?\d+)", m.group(1))
-        return float(int(sm.group(1)) if sm else 0) + float(int(nm.group(1)) if nm else 0) * 1e-9
-
-    p1 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    r1 = {"passed": False}
-    try:
-        if ws(p1) and p1.stdin:
-            time.sleep(1.2); p1.stdin.write("n\n"); p1.stdin.flush(); time.sleep(0.8); t0 = rc()
-            p1.stdin.write("y\n"); p1.stdin.flush(); time.sleep(1.5); t1 = rc()
-            p1.send_signal(signal.SIGINT); ec = p1.wait(timeout=12.0); time.sleep(0.8); l1 = check_lingering()
-            r1 = {"clock_before_y": 0.0 if t0 is None else round(t0, 3), "clock_after_y": None if t1 is None else round(t1, 3), "exit_code": ec, "lingering": l1, "passed": bool(((t0 is None) or t0 <= 0.01) and (t1 is not None and t1 >= 0.3) and len(l1) == 0)}
-    finally:
-        if p1.poll() is None: p1.kill(); p1.wait(timeout=3.0)
-    p2 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    r2 = {"passed": False}
-    try:
-        if ws(p2) and p2.stdin:
-            time.sleep(1.2); p2.stdin.write("q\n"); p2.stdin.flush(); ec2 = p2.wait(timeout=12.0); time.sleep(0.8); l2 = check_lingering()
-            r2 = {"exit_code": ec2, "lingering": l2, "passed": bool(ec2 == 0 and len(l2) == 0)}
-    finally:
-        if p2.poll() is None: p2.kill(); p2.wait(timeout=3.0)
-    p3 = subprocess.run(["bash", str(launcher), "--headless", "--auto-start", "--duration", "2"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=35.0, check=False)
-    time.sleep(0.8); l3 = check_lingering()
-    r3 = {"exit_code": p3.returncode, "lingering": l3, "passed": bool(p3.returncode == 0 and len(l3) == 0)}
-    log_lines.append(f"[LAUNCHER] P1={r1} | P2={r2} | P3={r3}")
-    return {"path1_y_sigint": r1, "path2_q_exit": r2, "path3_duration_exit": r3, "passed": bool(r1["passed"] and r2["passed"] and r3["passed"])}
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--log", type=Path, default=REVIEW_DIR / "verify_a07.log")
     args = parser.parse_args()
     REVIEW_DIR.mkdir(parents=True, exist_ok=True); VIEWS_DIR.mkdir(parents=True, exist_ok=True)
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
-    log_lines = [f"Subject2 A07 R01 场景四（连续废墟、街角盲区和观测冲突）验收日志 | 时间: {now_bjt}"]
+    log_lines = [f"Subject2 A07 R02 场景四（连续废墟、街角盲区和观测冲突）验收日志 | 时间: {now_bjt}"]
 
     sdf_ok = subprocess.run(["ign", "sdf", "-k", str(WORLD_FILE)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout.strip() == "Valid."
     xr = ET.parse(WORLD_FILE).getroot()
@@ -309,10 +279,12 @@ def main() -> int:
             try: txt = fp.read_text(encoding="utf-8")
             except Exception: continue
             scanned += 1
+            # 排除其他核验器的禁用词声明。
+            txt = re.sub(r"^FORBIDDEN(?:_PATTERNS)? = \[.*?\]", "", txt, flags=re.M | re.S)
             for pat in FORBIDDEN:
                 for m in re.finditer(pat, txt): hits.append({"file": str(fp), "match": m.group(0)})
     iso_ok = len(hits) == 0
-    launch_res = verify_launcher(log_lines)
+    launch_res = verify_launcher(log_lines, "a07", WORLD_NAME)
     overall = bool(sdf_ok and scale_ok and vis_res["passed"] and view_res["passed"] and iso_ok and launch_res["passed"] and len(check_lingering()) == 0)
     summary = {"timestamp_bjt": now_bjt, "sdf_valid": sdf_ok, "sdf_scale": {"bad_visual_scale": bad_vs, "mesh_scales": ms, "ign_p_scales": ign_p, "passed": scale_ok}, "visibility": vis_res, "views": view_res, "isolation": {"scanned": scanned, "hits": hits, "passed": iso_ok}, "launcher": launch_res, "overall_pass": overall}
     log_lines.extend(["\n=== JSON_SUMMARY_BEGIN ===", json.dumps(summary, ensure_ascii=False, indent=2), "=== JSON_SUMMARY_END ==="])

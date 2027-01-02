@@ -64,7 +64,7 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh
 
 ---
 
-## A07-R02 sequence 场景
+## A07-R03 sequence 场景
 
 北路三处废墟顶高 4.2/5.3/3.6 m，间隔 10/32 m。 残核来自实际 BLDG_IE_N 碰撞和可视组件。以 14–18 m、50° 固定俯仰与有限视锥扫全街区，开发需求 7001、7002 各有独立见证。
 
@@ -72,7 +72,7 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a07_launch_all.sh
 ```
 
-运行入口同时打开 Gazebo 和预配置 RViz2，暂停待 `y`，证据在 A07/R02。更新原世界、生成与核验脚本，以及[方法说明](docs/methods/A07.md)。
+运行入口同时打开 Gazebo 和预配置 RViz2，暂停待 `y`，证据在 A07/R03。按计划 V1.3 第 11.1 节第 4 条复用。原轮次的几何、图件、录像和运行证据已通过独立技术复测；阻塞来自 A04-R03 的剖面标注。A04-R04 仅改该标注、注释和本步归档，场景和共用函数行为一致。 本轮证据来自 A07/R02，按字节核对，签发状态以本轮独立复核为准。 更新[方法说明](docs/methods/A07.md)。
 
 ---
 
@@ -189,4 +189,4 @@ cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a07_verify_sequen
 | **A04** | R04 待独立复核 | 场景一：断墙爬升/超高墙侧绕、钢筋锚固与墙后遮挡 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a04_launch_all.sh` |
 | **A05** | R03 待独立复核 | 场景二：悬空楼板正反例、双层交叠板与分块中空碰撞 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a05_launch_all.sh` |
 | **A06** | R03 待独立复核 | 场景三：连续平滑行人横穿/折返/车辆驶出与同初态对照 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh` |
-| **A07** | R02 待独立复核 | 场景四：连续废墟双间隔、街角盲区与单视点观测冲突 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a07_launch_all.sh` |
+| **A07** | R03 待独立复核 | 场景四：连续废墟双间隔、街角盲区与单视点观测冲突 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a07_launch_all.sh` |

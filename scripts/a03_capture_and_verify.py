@@ -8,17 +8,17 @@
   执行 A03 全部资产质量、真实渲染、米制尺寸误差与启动器零残留自动化验收：
   1. 资产台账与 OBJ/纹理完整性校验：
      - 核验 catalog.csv 字段完整（来源、许可、尺寸、用途、碰撞/遮挡分离几何）；
-     - 核验全部 19 个 OBJ 网格存在、含 UV 与法线、无 NaN、且接地资产 min_z == 0.000 m；
+     - 核验全部 21 个 OBJ 网格存在、含 UV 与法线、无 NaN、且接地资产 min_z == 0.000 m；
      - 核验全部 13 套 PBR 贴图包（39 张 PNG）存在且色彩/纹理方差非纯色；
   2. 米制参照尺寸误差校验（门槛 <= 5%）：
      - 道路净宽（12.0 m）、建筑立面门洞（1.20 x 2.20 m）、参考轿车（4.50 x 1.80 x 1.50 m）、
        倒角路缘石高度（0.18 m）实测 OBJ 网格几何 vs catalog 设计值相对误差；
   3. 真实 Ignition Gazebo Fortress Ogre2 三维相机渲染采图：
      - 使用 DISPLAY=:0 启动 world/a03_asset_showcase.sdf，推进仿真后通过 ROS 2
-       ros_gz_bridge 实时采集 4 个视角原图至 /home/a/city_coop_drone/review/subject2_review/A03/R01/materials/：
+       ros_gz_bridge 实时采集 6 个视角原图至 /home/a/city_coop_drone/review/subject2_review/A03/R02/materials/：
        top_down.png、closeup_fracture.png、closeup_curb_road.png、airborne_oblique.png；
      - 自动检验每张渲染图的曝光均值、过曝/欠曝比例、清晰度（Laplacian 方差）及缺失洋红贴图占比；
-  4. 合成米制尺度标定叠图 /home/a/city_coop_drone/review/subject2_review/A03/R01/scale_overlay.png；
+  4. 合成米制尺度标定叠图 /home/a/city_coop_drone/review/subject2_review/A03/R02/scale_overlay.png；
   5. 校验目录隔离与 scripts/a03_launch_all.sh 的 y 触发 + 三退出路径零残留。
 ================================================================================
 """
@@ -53,7 +53,10 @@ TEX_DIR = ASSETS_DIR / "textures"
 WORLD_FILE = PROJECT_ROOT / "world" / "a03_asset_showcase.sdf"
 WORLD_NAME = "subject2_a03_assets"
 BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A03/R01")
+# 从 SDF 和 OBJ 实测新增组合楼的高度、落地和包络。
+from a02_verify_layout import building_geometry
+
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A03/R02")
 MAT_DIR = REVIEW_DIR / "materials"
 TZ_BJT = timezone(timedelta(hours=8))
 
@@ -62,6 +65,8 @@ CAMERA_TOPICS = {
     "closeup_fracture": "/a03/cam/closeup_fracture",
     "closeup_curb_road": "/a03/cam/closeup_curb_road",
     "airborne_oblique": "/a03/cam/airborne_oblique",
+    "damage_facade": "/a03/cam/damage_facade",
+    "damage_roof": "/a03/cam/damage_roof",
 }
 
 FORBIDDEN_PATTERNS = [r"subject1", r"s01_empty_cam", r"s03_urban_block", r"s04_dual_uav", r"s05_dual_uav_cam", r"handoff/PLAN\.md"]
@@ -101,7 +106,7 @@ def parse_obj_stats(obj_path: Path) -> Dict[str, Any]:
 
 
 def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """校验 catalog.csv、19 个 OBJ 网格、39 张 PBR 贴图与道路/门洞/车辆/路缘米制尺寸误差(<=5%)。"""
+    """校验 catalog.csv、21 个 OBJ 网格、39 张 PBR 贴图与道路/门洞/车辆/路缘米制尺寸误差(<=5%)。"""
     # 1. 台账完整性检查
     cat_path = ASSETS_DIR / "catalog.csv"
     rows = list(csv.DictReader(cat_path.open("r", encoding="utf-8")))
@@ -137,7 +142,7 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
     road_w = mesh_map["asphalt_road_tile"]["size_xyz"][0]
     curb_h = mesh_map["curb_stone_10m"]["size_xyz"][2]
     car_len = mesh_map["reference_vehicle_body"]["size_xyz"][0]
-    car_wid = mesh_map["reference_vehicle_body"]["size_xyz"][1]
+    car_wid = max(mesh_map[name]["size_xyz"][1] for name in ("reference_vehicle_body", "reference_vehicle_wheels"))
     car_h = mesh_map["reference_vehicle_body"]["max_z"]  # 四轮着地 z=0 到车顶
 
     # 从 facade_bay.obj 用真实几何射线测距量取门洞净宽与净高（避免仅依赖盒角点位置）
@@ -181,6 +186,20 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
     door_width = float((hit_l or 0.0) + (hit_r or 0.0))
     door_height = float(1.10 + (hit_u or 0.0))
 
+    # 新增组合的高度从所有实际视觉顶点和碰撞部件取最大值。
+    sample = building_geometry({"buildings": [{"id": "damaged_building_showcase"}]}, WORLD_FILE)
+    bounds = sample["damaged_building_showcase"]
+    low = np.min([lo for lo, _ in bounds.values()], axis=0)
+    high = np.max([hi for _, hi in bounds.values()], axis=0)
+    dimensions = high - low
+    top, ground = float(high[2]), float(low[2])
+    catalog = next(row for row in rows if row["asset_id"] == "AST-13")
+    recorded = [float(catalog[key]) for key in ("length_x_m", "width_y_m", "height_z_m")]
+    catalog_dimensions_ok = bool(np.allclose(dimensions, recorded, atol=.001, rtol=0))
+    intact = all(name in bounds for name in ("retained_core_col", "tilted_roof_break_col",
+                                             "anchored_rebar", "fallen_apron_col"))
+    assembly_ok = bool(6 <= top <= 12 and abs(ground) < 1e-6 and intact and catalog_dimensions_ok)
+    pitch = float(bounds["sill_course_1"][0][2] - bounds["sill_course_0"][0][2])
     scale_checks = []
     for name, design, measured in [
         ("road_width_m", 12.0, road_w),
@@ -190,6 +209,8 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
         ("vehicle_length_m", 4.50, car_len),
         ("vehicle_width_m", 1.80, car_wid),
         ("vehicle_height_m", 1.50, car_h),
+        ("damaged_building_height_m", 11.50, top),
+        ("damaged_building_storey_pitch_m", 2.00, pitch),
     ]:
         rel_err = abs(measured - design) / design * 100.0
         scale_checks.append({
@@ -201,7 +222,7 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
         })
 
     scale_all_ok = all(sc["passed"] for sc in scale_checks)
-    passed = bool(cols_ok and all_have_meta and all_meshes_ok and len(floating_or_sunk) == 0 and tex_ok and scale_all_ok)
+    passed = bool(cols_ok and all_have_meta and all_meshes_ok and len(floating_or_sunk) == 0 and tex_ok and scale_all_ok and assembly_ok)
     log_lines.append(
         f"[ASSETS] catalog_rows={len(rows)}, objs={len(obj_files)}, floating_or_sunk={floating_or_sunk}, "
         f"textures={len(tex_files)}, flat_tex={flat_textures}, scale_ok={scale_all_ok} -> {'PASS' if passed else 'FAIL'}"
@@ -216,13 +237,16 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
         "floating_or_sunk": floating_or_sunk,
         "texture_count": len(tex_files),
         "flat_textures": flat_textures,
+        "damage_assembly": {"height_m": float(top), "ground_m": float(ground),
+                            "required_geometry_present": intact, "envelope_xyz_m": dimensions.tolist(),
+                            "catalog_dimensions_match": catalog_dimensions_ok, "passed": assembly_ok},
         "passed": passed,
     }, {"checks": scale_checks, "passed": scale_all_ok}
 
 
 # ==================== 第三部分：Ignition Gazebo Ogre2 真实三维渲染采图 ====================
 def capture_gazebo_renders(log_lines: List[str]) -> Dict[str, Any]:
-    """启动 Gazebo 样板世界并采集 4 视角真实渲染 RGB 帧至 证/materials/，核查曝光与缺失贴图。"""
+    """启动 Gazebo 样板世界并采集 6 视角真实渲染 RGB 帧至 证/materials/，核查曝光与缺失贴图。"""
     MAT_DIR.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.setdefault("DISPLAY", ":0")
@@ -242,7 +266,7 @@ def capture_gazebo_renders(log_lines: List[str]) -> Dict[str, Any]:
 
     stats: Dict[str, Any] = {"views": {}, "passed": False}
     try:
-        # 使用独立 Python/rclpy 子进程等待并保存 4 路图像各 1 帧，避免阻塞主进程
+        # 使用独立 Python/rclpy 子进程等待并保存 6 路图像各 1 帧，避免阻塞主进程
         saver_code = r"""
 import os, sys, time, json
 import numpy as np
@@ -300,7 +324,7 @@ print(json.dumps(got))
         all_ok = len(got) == len(CAMERA_TOPICS)
         for name in CAMERA_TOPICS:
             fp = MAT_DIR / f"{name}.png"
-            if not fp.exists():
+            if name not in got or not fp.exists():
                 all_ok = False
                 stats["views"][name] = {"exists": False, "passed": False}
                 continue
@@ -348,17 +372,19 @@ print(json.dumps(got))
 
 # ==================== 第四部分：生成米制尺度叠图 scale_overlay.png ====================
 def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
-    """将 4 张真实 Gazebo 渲染图与米制尺寸误差表合成为 证/scale_overlay.png。"""
-    fig = plt.figure(figsize=(15, 10), dpi=150, facecolor="#F5F7FA")
-    gs = fig.add_gridspec(2, 3, width_ratios=[1.15, 1.15, 0.95], hspace=0.22, wspace=0.12)
+    """将 6 张真实 Gazebo 渲染图与米制尺寸误差表合成为 证/scale_overlay.png。"""
+    fig = plt.figure(figsize=(15, 12), dpi=150, facecolor="#F5F7FA")
+    gs = fig.add_gridspec(3, 3, width_ratios=[1.15, 1.15, 0.95], hspace=0.22, wspace=0.12)
 
     view_titles = [
         ("top_down", "Top-Down View (Road 12.0m / Curbs / Vehicle)"),
         ("airborne_oblique", "Airborne Oblique View (Facade / Tree / Debris)"),
         ("closeup_fracture", "Close-Up: Fractured Wall / Rebar / Aggregate"),
         ("closeup_curb_road", "Close-Up: Asphalt / Markings / Curb 0.18m / Door"),
+        ("damage_facade", "Damaged Facade and Debris Apron"),
+        ("damage_roof", "50° Oblique: Recessed Roof and Broken Parapet"),
     ]
-    positions = [(0, 0), (0, 1), (1, 0), (1, 1)]
+    positions = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]
     for (r, c), (vname, title) in zip(positions, view_titles):
         ax = fig.add_subplot(gs[r, c])
         fp = MAT_DIR / f"{vname}.png"
@@ -402,7 +428,7 @@ def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
         "A03 Asset Compliance Summary:\n"
         "- Engine: Ignition Gazebo Fortress Ogre2\n"
         "- Textures: 13 PBR Packs (Albedo/Normal/Rough)\n"
-        "- Meshes: 19 UV+Normal Non-Box OBJ Assets\n"
+        "- Meshes: 21 UV+Normal Non-Box OBJ Assets\n"
         "- Collision vs Occlusion: Separated in catalog.csv\n"
         "- Grounding: All standalone assets min_z = 0.000 m",
         fontsize=8.8, ha="center", va="center",
@@ -410,7 +436,7 @@ def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
     )
 
     fig.suptitle("Subject2 A03: Realistic Urban & Disaster Asset Showcase + Metric Scale Calibration", fontsize=13.5, fontweight="bold")
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    fig.subplots_adjust(top=.91, bottom=.06)
     fig.savefig(out_png, dpi=150)
     plt.close(fig)
 
@@ -430,6 +456,8 @@ def check_isolation(log_lines: List[str]) -> Dict[str, Any]:
             except Exception:
                 continue
             scanned += 1
+            # 忽略历史核验器内的禁用词配置，扫描实际路径引用。
+            txt = re.sub(r"^FORBIDDEN(?:_PATTERNS)? = \[.*?\]", "", txt, flags=re.M | re.S)
             for pat in FORBIDDEN_PATTERNS:
                 for m in re.finditer(pat, txt):
                     hits.append({"file": str(fp), "match": m.group(0)})
@@ -444,9 +472,10 @@ def check_lingering() -> List[str]:
     return [ln.strip() for ln in out.splitlines() if ln.strip() and "pgrep" not in ln and "a03_capture_and_verify.py" not in ln]
 
 
-def verify_launcher(log_lines: List[str]) -> Dict[str, Any]:
+def verify_launcher(log_lines: List[str], gui: bool) -> Dict[str, Any]:
     launcher = PROJECT_ROOT / "scripts" / "a03_launch_all.sh"
     ctrl = f"/world/{WORLD_NAME}/control"
+    mode = [] if gui else ["--headless"]
 
     def wait_srv(p):
         dl = time.monotonic() + 20.0
@@ -471,11 +500,24 @@ def verify_launcher(log_lines: List[str]) -> Dict[str, Any]:
         return float(int(sm.group(1)) if sm else 0) + float(int(nm.group(1)) if nm else 0) * 1e-9
 
     # Path 1: n -> y -> SIGINT
-    p1 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p1 = subprocess.Popen(["bash", str(launcher), *mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     res1 = {"passed": False}
     try:
         if wait_srv(p1) and p1.stdin:
-            time.sleep(1.2)
+            # 检查项目 RViz 主窗而不是启动画面，并记录 Gazebo 的实际 GUI。
+            windows = []
+            desktop_ok = not gui
+            if gui:
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    tree = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
+                    windows = [line.strip() for line in tree.splitlines()
+                               if re.search(r'"[^"]*(?:Gazebo|RViz)[^"]*":.*\b[1-9]\d{2,}x[1-9]\d{2,}', line, re.I)]
+                    desktop_ok = (any("gazebo" in w.lower() for w in windows)
+                                  and any(".rviz - rviz" in w.lower() for w in windows))
+                    if desktop_ok:
+                        break
+                    time.sleep(.25)
             p1.stdin.write("n\n"); p1.stdin.flush()
             time.sleep(0.8)
             t0 = read_clk()
@@ -491,20 +533,26 @@ def verify_launcher(log_lines: List[str]) -> Dict[str, Any]:
                 "clock_after_y": None if t1 is None else round(t1, 3),
                 "exit_code": ec,
                 "lingering": ling,
-                "passed": bool(((t0 is None) or t0 <= 0.01) and (t1 is not None and t1 >= 0.3) and len(ling) == 0),
+                "desktop_windows": windows,
+                "passed": bool(desktop_ok and ec == 130 and (t0 is None or t0 <= .01)
+                               and t1 is not None and t1 >= .3 and len(ling) == 0),
             }
     finally:
         if p1.poll() is None:
             p1.kill(); p1.wait(timeout=3.0)
     log_lines.append(f"[LAUNCHER-P1] {res1}")
 
-    # Path 2: q exit
-    p2 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    # 路径 2：开始仿真后输入 q，核对运行中主动退出。
+    p2 = subprocess.Popen(["bash", str(launcher), *mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     res2 = {"passed": False}
     try:
         if wait_srv(p2) and p2.stdin:
             time.sleep(1.2)
-            p2.stdin.write("q\n"); p2.stdin.flush()
+            p2.stdin.write("y\n")
+            p2.stdin.flush()
+            time.sleep(2.5)
+            p2.stdin.write("q\n")
+            p2.stdin.flush()
             ec2 = p2.wait(timeout=12.0)
             time.sleep(0.8)
             ling2 = check_lingering()
@@ -515,7 +563,7 @@ def verify_launcher(log_lines: List[str]) -> Dict[str, Any]:
     log_lines.append(f"[LAUNCHER-P2] {res2}")
 
     # Path 3: --duration 2
-    p3 = subprocess.run(["bash", str(launcher), "--headless", "--auto-start", "--duration", "2"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=35.0, check=False)
+    p3 = subprocess.run(["bash", str(launcher), *mode, "--auto-start", "--duration", "2"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=35.0, check=False)
     time.sleep(0.8)
     ling3 = check_lingering()
     res3 = {"exit_code": p3.returncode, "lingering": ling3, "passed": bool(p3.returncode == 0 and len(ling3) == 0)}
@@ -526,13 +574,14 @@ def verify_launcher(log_lines: List[str]) -> Dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="A03 资产样板、真实渲染、米制标定与启动器校验")
+    parser.add_argument("--gui", action="store_true", help="带双窗口检查启动器")
     parser.add_argument("--log", type=Path, default=REVIEW_DIR / "verify_a03.log")
     args = parser.parse_args()
 
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
     log_lines = [
         "================================================================================",
-        f"Subject2 A03 R01 道路/建筑/灾损资产样板与实景渲染验收日志 | 时间: {now_bjt}",
+        f"Subject2 A03 R02 道路/建筑/灾损资产样板与实景渲染验收日志 | 时间: {now_bjt}",
         "================================================================================",
     ]
 
@@ -544,7 +593,7 @@ def main() -> int:
     render_res = capture_gazebo_renders(log_lines)
     build_scale_overlay(scale_res, REVIEW_DIR / "scale_overlay.png")
     iso_res = check_isolation(log_lines)
-    launch_res = verify_launcher(log_lines)
+    launch_res = verify_launcher(log_lines, args.gui)
     ling_final = check_lingering()
 
     overall_pass = bool(sdf_ok and asset_res["passed"] and scale_res["passed"] and render_res["passed"] and iso_res["passed"] and launch_res["passed"] and len(ling_final) == 0)

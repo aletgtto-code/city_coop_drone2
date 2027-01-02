@@ -56,6 +56,10 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 
+# 复用 A02 街区灾损楼装配，样板使用同一构件位姿和米制几何。
+from a02_build_site_and_routes import damaged_building_sdf
+
+
 # ==================== 第一部分：工程路径与固定随机数种子 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = PROJECT_ROOT / "world" / "assets"
@@ -193,14 +197,29 @@ def generate_all_pbr_textures() -> Dict[str, Dict[str, str]]:
     paver = np.stack([p_lum * 1.04, p_lum * 0.98, p_lum * 0.92], axis=-1)
     register("sidewalk_paver", paver, np.clip(0.8 * (1 - mortar) + 0.2 * pv_n, 0, 1), np.clip(0.82 + 0.1 * pv_n, 0.6, 0.95), 5.0)
 
-    # 6. 预制混凝土建筑立面（板块拼缝与垂直雨痕风化）
+    # 6. 风化混凝土：加入贯穿裂缝、剥落露砖与湿干粗糙度差。
     fac_n = tileable_fbm(size, [(6, 0.5), (18, 0.3), (48, 0.2)], RNG)
     rain_streak = gaussian_filter(RNG.random((size, size)).astype(np.float32), sigma=(22.0, 1.8), mode="wrap")
     rain_streak = (rain_streak - rain_streak.min()) / max(float(rain_streak.max() - rain_streak.min()), 1e-6)
     panel_seam = (((xx * 4.0) % 1.0 < 0.025) | ((yy * 3.0) % 1.0 < 0.025)).astype(np.float32) * 0.18
     f_val = np.clip(0.68 + 0.12 * fac_n - 0.14 * rain_streak - panel_seam, 0.28, 0.88)
-    facade = np.stack([f_val * 1.02, f_val * 0.98, f_val * 0.92], axis=-1)
-    register("facade_concrete", facade, np.clip(fac_n - panel_seam, 0, 1), np.clip(0.75 + 0.18 * rain_streak, 0.5, 0.95), 3.6)
+    # 裂缝与剥落共享高度场，让色差与法线的边缘相吻合。
+    tau = 2 * math.pi
+    crack_u = .59 + .038 * np.sin(tau * yy) + .018 * np.sin(5 * tau * yy)
+    fissure = np.exp(-((xx - crack_u) / .0045) ** 2)
+    patch = np.clip((1 - ((xx - .31) / .17) ** 2 - ((yy - .58) / .25) ** 2
+                     + .8 * (fac_n - .5)) * 4, 0, 1)
+    row = np.floor(12 * yy)
+    mortar_line = ((12 * yy % 1 < .11) | ((8 * xx + .5 * (row % 2)) % 1 < .10))
+    brick = np.stack([.49 + .20 * fac_n, .32 + .13 * fac_n, .25 + .10 * fac_n], axis=-1)
+    brick = np.where(mortar_line[..., None], .40 + .09 * fac_n[..., None], brick)
+    facade = np.stack([f_val * 1.02, f_val * .98, f_val * .92], axis=-1)
+    facade = (1 - patch[..., None]) * facade + patch[..., None] * brick
+    facade *= 1 - .55 * fissure[..., None]
+    facade_height = np.clip(fac_n - panel_seam - .24 * patch - .27 * fissure
+                            - .18 * patch * mortar_line, 0, 1)
+    register("facade_concrete", facade, facade_height,
+             np.clip(.75 + .18 * rain_streak + .1 * patch, .5, .95), 3.6)
 
     # 7. 建筑玻璃窗（暗青蓝反射质感与铝框）
     glass_grad = 0.22 + 0.16 * (1.0 - yy) + 0.08 * np.sin(2.0 * math.pi * (xx * 2.0 + yy * 0.8))
@@ -550,8 +569,25 @@ def generate_all_meshes() -> Dict[str, Dict[str, float]]:
         for wx in (-3.8, 0.0, 3.8):
             ob_fac.add_box(wx, -0.34, floor_base_z + 0.98, 2.00, 0.18, 0.10, 0.60)
             ob_win.add_box(wx, 0.16, floor_base_z + 1.75, 1.78, 0.08, 1.48, 0.55)
-    # 屋顶女儿墙挑檐
-    ob_fac.add_box(0.0, -0.10, 10.20, bay_w + 0.25, wall_t + 0.32, 0.36, 0.35)
+    # 断开的女儿墙沿用原有包络。左右断边向中间落差，保留断面厚度。
+    for span in ([-6.125, -2.8, -1.95, -1.50, -1.20], [1.50, 1.82, 2.30, 3.85, 6.125]):
+        top = [10.38, 10.38, 10.23, 10.19, 10.03] if span[0] < 0 else [10.04, 10.22, 10.16, 10.38, 10.38]
+        for i, (x0, x1) in enumerate(zip(span, span[1:])):
+            z0, z1 = top[i:i + 2]
+            ob_fac.add_quad((x0, -.56, 10.02), (x1, -.56, 10.02),
+                            (x1, -.56, z1), (x0, -.56, z0), .38)
+            ob_fac.add_quad((x1, .36, 10.02), (x0, .36, 10.02),
+                            (x0, .36, z0), (x1, .36, z1), .38)
+            ob_fac.add_quad((x0, -.56, z0), (x1, -.56, z1),
+                            (x1, .36, z1), (x0, .36, z0), .38)
+            ob_fac.add_quad((x0, .36, 10.02), (x1, .36, 10.02),
+                            (x1, -.56, 10.02), (x0, -.56, 10.02), .38)
+        for edge_index, out_sign in ((0, -1), (-1, 1)):
+            x_end = span[edge_index]
+            z_end = top[edge_index]
+            corners = [(x_end, -.56, 10.02), (x_end, .36, 10.02),
+                       (x_end, .36, z_end), (x_end, -.56, z_end)]
+            ob_fac.add_quad(*(corners if out_sign > 0 else corners[::-1]), uv_scale=.38)
     ob_fac.ground_to_z0()
     # 保持玻璃与门扇与墙体使用同一基准坐标系
     stats["facade_bay"] = ob_fac.write(MESH_DIR / "facade_bay.obj", "AST04_FacadeBay")
@@ -732,6 +768,15 @@ def write_catalog_and_lighting(mesh_stats: Dict[str, Dict[str, float]], tex_mani
         ("AST-11", "prop", "城市弯臂路灯杆", "world/assets/meshes/street_lamp.obj", "curb_concrete", "A03程序化原创生成", "CC0-equivalent", mesh_stats["street_lamp"]["lx"], mesh_stats["street_lamp"]["wy"], mesh_stats["street_lamp"]["hz"], "法兰底中心 Z=0", "法兰+6.5m锥杆+弯臂灯头OBJ", "灯柱细圆柱(0.11m)", "细长金属杆忽略或窄遮挡", 0.0, "人行道尺度与阴影长度参照"),
         ("AST-12", "debris", "分级断裂砼碎块(大/中/小)", "world/assets/meshes/boulder_{large,medium,small}.obj", "fractured_concrete", "A03程序化原创生成", "CC0-equivalent", 1.16, 0.84, 0.72, "底部中心 Z=0", "多面体随机断口OBJ(3档尺寸)", "大中块实体碰撞/小块贴地装饰", "大中块实体遮挡", 0.0, "废墟外围分级散落堆积细节"),
     ]
+    # 组合样板的平面包络含朝向道路的裙坡，顶高仍以女儿墙为准。
+    rows.append(("AST-13", "building", "东向重损半塌楼与墙脚堆积",
+                 "world/a03_asset_showcase.sdf#damaged_building_showcase",
+                 "facade_concrete+fractured_concrete+rebar_rusted+rubble_aggregate",
+                 "A02 通用几何与 A03 原创 PBR", "CC0-equivalent", 14.316, 14.624, 11.5,
+                 "楼体基座 Z=0", "退台女儿墙、断板、窗洞及分级裙坡组合",
+                 "分段实体与同源断裂三角网格",
+                 "实体残核、分层表面与外露构件实际几何", 0.0,
+                 "Z1/Z2/Z4 重损临街立面，装配上限 12 m"))
     csv_path = ASSETS_DIR / "catalog.csv"
     with csv_path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -807,11 +852,10 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
       - 受力支撑的锯齿断裂残墙 + 断口伸出弯曲锈蚀钢筋束 + 分级碎石堆与大/中/小碎砼块；
       - 由两座实体混凝土支墩支撑的倾斜断裂楼板 + 张力端外露钢筋束；
       - 真实行道树与弯臂路灯杆；
-      - 4 台标定静态相机（俯视/断口近景/路缘道路近景/机载斜视）。
+      - 四台基础标定相机与两台受损建筑见证相机。
     """
     def cam_pose_block(name: str, topic: str, pose: str, fov: float = 1.15) -> str:
-        return f"""
-    <model name="{name}">
+        return f"""    <model name="{name}">
       <static>true</static>
       <pose>{pose}</pose>
       <link name="cam_link">
@@ -850,6 +894,14 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
             f'<geometry><mesh><uri>{mesh_uri(bf)}</uri></mesh></geometry></collision>'
         )
 
+    # 在西侧路缘之后接入半塌楼，裙坡由墙脚逐渐向人行道降低。
+    sample = {"id": "damaged_building_showcase", "x_min": -21.5, "x_max": -9,
+              "y_min": -6, "y_max": 9, "height": 11.5, "collapse_side": "east",
+              "damage_grade": "重损半塌", "color": [.65, .62, .56]}
+    damaged_building = damaged_building_sdf(
+        sample, material_for=lambda pack: pbr_material_xml(
+            tex_manifest, pack, .48 if pack in ("rebar_rusted", "window_glass") else .03))
+
     sdf = f"""<?xml version="1.0" ?>
 <!--
 ================================================================================
@@ -859,7 +911,7 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
   真实 PBR 纹理与非方块几何资产样板标定场（Ignition Gazebo Fortress 6.18.0 Ogre2）。
   所有模型均严格接地（min_z=0.000 m），包含沥青路面、标线、倒角路缘石、人行道砖、
   真三维门洞/窗洞建筑立面、受力断裂残墙、外露弯曲锈蚀钢筋束、支撑倾斜断板、
-  分级堆积碎石粉尘堆、标定参考轿车、行道树与路灯杆，并配备 4 台标定静态相机。
+  分级堆积碎石粉尘堆、标定参考轿车、行道树与路灯杆，并配备 6 台标定静态相机。
 ================================================================================
 -->
 <sdf version="1.8">
@@ -1006,11 +1058,16 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
       </link>
     </model>
 
-    <!-- 4 台标定静态相机：俯视、断口钢筋近景、路缘道路近景、机载斜视 -->
-    {cam_pose_block("cam_top_down", "/a03/cam/top_down", "0 -0.5 22.0 0 1.50 1.5708", 1.18)}
-    {cam_pose_block("cam_closeup_fracture", "/a03/cam/closeup_fracture", "2.6 -3.8 2.1 0 0.18 2.08", 1.12)}
-    {cam_pose_block("cam_closeup_curb_road", "/a03/cam/closeup_curb_road", "2.6 -8.8 1.65 0 0.08 0.96", 1.15)}
-    {cam_pose_block("cam_airborne_oblique", "/a03/cam/airborne_oblique", "-11.0 -14.0 13.5 0 0.56 0.88", 1.18)}
+    <!-- 完整展示半塌楼和墙脚连续碎块裙坡 -->
+    {damaged_building}
+
+    <!-- 四路基础标定相机以及临街破口和受损屋顶见证相机 -->
+{cam_pose_block("cam_top_down", "/a03/cam/top_down", "0 -0.5 22.0 0 1.50 1.5708", 1.18)}
+{cam_pose_block("cam_closeup_fracture", "/a03/cam/closeup_fracture", "2.6 -3.8 2.1 0 0.18 2.08", 1.12)}
+{cam_pose_block("cam_closeup_curb_road", "/a03/cam/closeup_curb_road", "2.6 -8.8 1.65 0 0.08 0.96", 1.15)}
+{cam_pose_block("cam_airborne_oblique", "/a03/cam/airborne_oblique", "-11.0 -14.0 13.5 0 0.56 0.88", 1.18)}
+{cam_pose_block("cam_damage_facade", "/a03/cam/damage_facade", "4.5 -6.5 6.5 0 .08 2.62", 1.22)}
+{cam_pose_block("cam_damage_roof", "/a03/cam/damage_roof", "-4.0 8.0 18.0 0 0.872665 -2.81", 1.22)}
   </world>
 </sdf>
 """

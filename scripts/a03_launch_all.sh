@@ -68,55 +68,31 @@ export IGN_GAZEBO_RESOURCE_PATH="${PROJECT_ROOT}/world:${PROJECT_ROOT}/world/ass
 
 PIDS=()
 
-collect_descendants() {
-  local parent_pid="$1"
-  local child_pid
-  for child_pid in $(pgrep -P "${parent_pid}" 2>/dev/null || true); do
-    collect_descendants "${child_pid}"
-    echo "${child_pid}"
-  done
-}
-
-signal_tree() {
-  local sig="$1"
-  local root_pid="$2"
-  local desc
-  for desc in $(collect_descendants "${root_pid}"); do
-    kill "-${sig}" "${desc}" 2>/dev/null || true
-  done
-  kill "-${sig}" "${root_pid}" 2>/dev/null || true
-}
-
+# 每个持久进程都独立成组。Gazebo 的 server 与 GUI 分开启动，
+# 以便直接回收两者，避免 Fortress 双进程包装器先退出而留下孤儿。
 cleanup() {
   local exit_code=$?
   trap - EXIT INT TERM
-  echo ""
-  echo "[A03] 正在递归关闭所有仿真、桥接与可视化进程树..."
-  for pid in "${PIDS[@]:-}"; do
-    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-      signal_tree TERM "${pid}"
-    fi
+  local pid
+  for pid in "${PIDS[@]}"; do
+    kill -TERM -- "-${pid}" 2>/dev/null || true
   done
-  for _ in $(seq 1 25); do
+  for _ in $(seq 1 35); do
     local any_alive=0
-    for pid in "${PIDS[@]:-}"; do
-      if [[ -n "${pid}" ]]; then
-        if kill -0 "${pid}" 2>/dev/null || [[ -n "$(collect_descendants "${pid}")" ]]; then
-          any_alive=1
-          break
-        fi
+    for pid in "${PIDS[@]}"; do
+      if kill -0 -- "-${pid}" 2>/dev/null; then
+        any_alive=1
+        break
       fi
     done
     [[ "${any_alive}" -eq 0 ]] && break
-    sleep 0.1
+    sleep .1
   done
-  for pid in "${PIDS[@]:-}"; do
-    if [[ -n "${pid}" ]]; then
-      signal_tree KILL "${pid}"
-    fi
+  for pid in "${PIDS[@]}"; do
+    kill -KILL -- "-${pid}" 2>/dev/null || true
+    wait "${pid}" 2>/dev/null || true
   done
-  wait 2>/dev/null || true
-  echo "[A03] 进程树清理完成。"
+  echo "[A03] 仿真、桥接与可视化进程组已回收。"
   exit "${exit_code}"
 }
 trap cleanup EXIT
@@ -125,11 +101,7 @@ trap 'exit 143' TERM
 
 # ==================== 第三部分：暂停态启动 Ignition Gazebo 样板世界 ====================
 echo "[A03] 正在以【暂停待命态】启动 Ignition Gazebo Fortress 资产样板世界..."
-if [[ "${HEADLESS}" -eq 1 ]]; then
-  ign gazebo -s -v 2 "${WORLD_FILE}" >/tmp/subject2_a03_gz.log 2>&1 &
-else
-  ign gazebo -v 2 "${WORLD_FILE}" >/tmp/subject2_a03_gz.log 2>&1 &
-fi
+setsid ign gazebo -s -v 2 "${WORLD_FILE}" >/tmp/subject2_a03_gz.log 2>&1 &
 GZ_PID=$!
 PIDS+=("${GZ_PID}")
 
@@ -151,7 +123,7 @@ if [[ "${READY}" -ne 1 ]]; then
 fi
 
 # ==================== 第四部分：桥接时钟与相机话题 + 启动全窗口 RViz2 ====================
-"${BRIDGE_BIN}" \
+setsid "${BRIDGE_BIN}" \
   "/world/${WORLD_NAME}/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
   "/a03/cam/airborne_oblique@sensor_msgs/msg/Image[ignition.msgs.Image" \
   "/a03/cam/closeup_fracture@sensor_msgs/msg/Image[ignition.msgs.Image" \
@@ -160,8 +132,11 @@ fi
 PIDS+=("$!")
 
 if [[ "${HEADLESS}" -eq 0 ]]; then
+  # 服务已就绪后挂接 GUI，在 y 之前仍维持暂停。
+  setsid ign gazebo -g -v 2 "${WORLD_FILE}" >/tmp/subject2_a03_gui.log 2>&1 &
+  PIDS+=("$!")
   echo "[A03] 正在打开预配置全窗口 RViz2 (${RVIZ_CONFIG}，use_sim_time:=true)..."
-  rviz2 -d "${RVIZ_CONFIG}" --ros-args -p use_sim_time:=true >/tmp/subject2_a03_rviz.log 2>&1 &
+  setsid rviz2 -d "${RVIZ_CONFIG}" --ros-args -p use_sim_time:=true >/tmp/subject2_a03_rviz.log 2>&1 &
   PIDS+=("$!")
   sleep 1.5
 fi
@@ -206,4 +181,12 @@ if [[ "${DURATION}" -gt 0 ]]; then
   sleep "${DURATION}"
   exit 0
 fi
+# 运行中也读取 q，终端关闭后继续等待服务进程退出。
+while kill -0 "${GZ_PID}" 2>/dev/null; do
+  if IFS= read -r -t .25 USER_INPUT; then
+    case "${USER_INPUT}" in q|Q) exit 0 ;; esac
+  elif [[ $? -eq 1 ]]; then
+    break
+  fi
+done
 wait "${GZ_PID}"

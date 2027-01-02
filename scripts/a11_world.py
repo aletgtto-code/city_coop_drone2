@@ -14,16 +14,18 @@ from a08_generate_airframe import MODEL, ROOT, child, fmt, geometry, write_xml
 from a08_world import ROLES, SITE, attach_controller, base_world, look_at
 from a09_world import ACTORS, OVERLAYS, camera_sensor, relative_camera
 from a10_geometry import area_models, refine_world, visual_collision
+from a04_build_wall_zone import render_zone_buildings
 from a11_routes import CASES, references, record, terrain_height
 
 WORLD="subject2_a11_witness"
 ASSETS=ROOT/"world/assets"
 TEXTURES=ASSETS/"textures"
 GROUPS={
-    "z1": {"W1_climb_over_wall","W2_high_sidestep_wall","W2_post_debris","z1_streetscape"},
-    "z2": {"slab_structures"},
-    "z3": {"corner_occluder_bldg","traffic_vehicle","ped_cross","ped_pause"},
-    "z4": {"z4_ruins_sequence"},
+    "z1": {"W1_climb_over_wall","W2_high_sidestep_wall","W2_post_debris","z1_streetscape",
+           "w1_north_collapse","w2_south_collapse","w1_source_spall","w2_source_spall"},
+    "z2": {"slab_structures","s1_west_tear","s2_west_tear","s3_west_tear","s3_lower_west_tear"},
+    "z3": {"traffic_vehicle","ped_cross","ped_pause"},
+    "z4": {"z4_ruins_sequence","r1_from_north","r2_from_north","r3_from_north","r3_from_northeast"},
 }
 
 
@@ -81,27 +83,16 @@ def terrain_mesh(world,directory):
         link.append(visual_collision(vis))
 
 
-def facade(world,definition):
-    """保留 A02 楼体包络，在壳面内组装灰泥、窗带和顶部女儿墙。"""
-    ident=definition["id"]
-    x0,x1,y0,y1=(float(definition[key]) for key in ("x_min","x_max","y_min","y_max"))
-    h=float(definition["height"])
-    x,y=(x0+x1)/2,(y0+y1)/2
-    w,d=x1-x0,y1-y0
-    model=child(world,"model",name=ident)
-    child(model,"static","true")
-    b=child(model,"link",name="shell")
-    base=geometry(b,"visual","plaster",(x,y,(h-.28)/2,0,0,0),"box",(w-.06,d-.06,h-.28))
-    material(base,"facade_concrete")
-    geometry(b,"collision","A02_hull",(x,y,h/2,0,0,0),"box",(w,d,h))
-    for edge in (-1,1):
-        geometry(b,"visual",f"roof_{edge}",(x,y+edge*(d/2-.14),h-.14,0,0,0),"box",
-                 (w,.28,.28),(.38,.39,.37))
-        for floor,z in enumerate(np.arange(3.,h-1.3,3.15)):
-            geometry(b,"visual",f"band_y_{floor}_{edge}",(x,y+edge*(d/2-.016),z,0,0,0),
-                     "box",(w-.8,.03,1.15),(.19,.31,.37))
-            geometry(b,"visual",f"band_x_{floor}_{edge}",(x+edge*(w/2-.016),y,z,0,0,0),
-                     "box",(.03,d-.8,1.15),(.19,.31,.37))
+def building_material(pack, metal=.04):
+    """复用通过的 PBR 和绝对坐标灾损装配，保留独立的实体剖面。"""
+    from a04_build_wall_zone import pbr_xml
+    return pbr_xml(pack, metal)
+
+
+def facade(world, definition):
+    """按 A02 楼号装入真实灾损模型。中东南楼仅实例化一次，承担 Z3 街角遮挡。"""
+    model = ET.fromstring(render_zone_buildings((definition["id"],), building_material))
+    world.append(model)
 
 
 def freeze_s2(model,spec):
@@ -125,7 +116,7 @@ def freeze_s2(model,spec):
         bottom=geometry(link,"visual","sealed_base",(24.,60.,.70,0,0,0),"box",(8.2,1.4,1.4))
         material(bottom,"fractured_concrete")
         low=1.40 if spec=="sealed" else 2.20
-        top=10.65
+        top=9.0
         upper=geometry(link,"visual","sealed_cap",(24.,60.,(top+low)/2,0,0,0),"box",
                        (8.2,1.4,top-low))
         material(upper,"fractured_concrete")
@@ -192,15 +183,8 @@ def assembly(world,case,directory,refs,stop):
                 attach_traffic(model,name,ACTORS[name],offset,directory,stop)
             elif name=="slab_structures":
                 freeze_s2(model,spec["layout"])
-            elif name=="corner_occluder_bldg":
-                # A02 主楼覆盖样板楼体的大部分；只保留 y=52—53.5 的分离附楼。
-                link=model.find("link")
-                for node_child in list(link):
-                    link.remove(node_child)
-                annex=geometry(link,"visual","annex",(97.5,52.75,12.,0,0,0),"box",(17.,1.50,24.))
-                material(annex,"facade_concrete")
             world.append(model)
-    # 城区原类灾损、行人与车辆直接复用 A10 同源层；路面与 A02 建筑壳已分件生成。
+    # 城区原类灾损、行人与车辆直接复用 A10 同源层；路面与 A02 楼体已按灾损碰撞件装配。
     city_models={"a11_origin_terrain",*(b["id"] for b in SITE["buildings"])}
     layer=ET.Element("world")
     for model in world.findall("model"):
@@ -253,6 +237,10 @@ def compose(directory,case,*,cameras=False,fast=False,camera_rate=.85):
         record(path,refs[role])
         plugin=include.find("plugin")
         child(plugin,"reference_path",path)
+        if role == "H":
+            # 参考进度由 L 提供，物理插件在同一步读取 L 实际机位并在滞后时回防。
+            child(plugin,"coordination_leader","L")
+            child(plugin,"leader_reference_path",directory/"L_reference.csv")
         child(plugin,"trace",directory/f"{role}_trace.csv")
         child(plugin,"contact_log",directory/f"{role}_contacts.csv")
 

@@ -18,7 +18,7 @@ from a09_verify_optics import pose
 from a09_world import ACTORS, CAMERAS, relative_camera
 from a10_geometry import shapes, support
 from a11_routes import CASES, record, references, terrain_height
-from a11_world import compose, temporary_gate
+from a11_world import compose, temporary_gate, write_xml
 
 LIMITS=SETTINGS["limits"]
 R=LIMITS["hull_radius_m"]
@@ -27,7 +27,7 @@ PHYSICAL_DT=.01
 AXES=np.eye(3)
 SKELETON=np.array(((14.,24.),(80.,24.),(80.,60.),(136.,60.),(136.,96.),(24.,96.),(24.,32.)))
 GATES={
-    "z1": [("climb_W1",0,48.,1,4.96,10.),("bypass_W2",0,62.5,1,1.,9.99),
+    "z1": [("climb_W1",0,48.,1,4.96,8.),("bypass_W2",0,62.5,1,1.,8.),
            ("restore",0,75.,1,1.65,2.35)],
     "z2_s1_s3":[("underside_S1",1,48.,1,1.2,2.5),("S2_passable",1,61.,1,1.2,2.5),
                  ("under_S3",1,72.,1,1.2,2.5)],
@@ -83,15 +83,21 @@ def measure_static(raw,obstacles,role):
     strict=min(floor-LIMITS["static_margin_m"],1000.)
     governing="terrain"
     first=None
+    limits_low, limits_high = pos.min(axis=0), pos.max(axis=0)
+    epsilon = .020 if role=="H" else .014
     for group,lo,hi in obstacles:
+        required=2.0 if role=="H" and group.startswith("BLDG") else .30
+        # 用全段包络做保守粗筛，再逐点核验可能影响最近余距的部件。
+        outside=np.maximum(np.maximum(lo-limits_high,limits_low-hi)-[R,R,H],0.)
+        if np.linalg.norm(outside)>max(clearance,strict+required+epsilon,required+epsilon):
+            continue
         d=cylinder_clearance(pos,lo,hi)
         n=float(d.min())
         if n<clearance:
             governing=group
             clearance=n
-        required=2.0 if role=="H" and (group.startswith("BLDG") or group=="corner_occluder_bldg") else .30
         # 一帧的最坏表面位移取相邻段一半，覆盖两个离散采样中间。
-        residue=d-required-(.020 if role=="H" else .014)
+        residue=d-required-epsilon
         strict=min(strict,float(residue.min()))
         misses=np.flatnonzero(residue<0.)
         if misses.size:
@@ -196,10 +202,10 @@ def blocked_proof(case,raw):
         certificate="S2 中心 2 m 高候选距上方障碍 ≤0.25m，低于 0.53m 外包+静态余距；原型其它走法未签发"
     elif case=="z2_sealed":
         gap=0.
-        certificate="y=60 处实体宽 8.2m，覆盖 6m 名义走廊，全高度封死至 10.65m"
+        certificate="y=60 处实体宽 8.2m，覆盖 6m 名义走廊，全高度封死至 9.0m"
     else:
         gap=.80
-        certificate="y=60 处实体宽 8.2m，高至 10.65m；唯一 0.80m 夹缝小于 1.06m 安全需求"
+        certificate="y=60 处实体宽 8.2m，高至 9.0m；唯一 0.80m 夹缝小于 1.06m 安全需求"
     return dict(case=case,kind="primary_path_reject" if case=="z2_s2_wait" else "infeasible_section",
                 gap_m=gap,proof=certificate,end_y_m=float(raw["y"][-1]), peak_y_m=float(raw["y"].max()),
                 stopped_speed_m_s=float(np.linalg.norm(columns(raw,("vx","vy","vz"))[-1])),
@@ -222,13 +228,12 @@ def check_case(directory,key,*,reference=None,events=None):
     if spec.get("verdict")=="safe_stop":
         blocked.append(blocked_proof(key,raw["L"]))
     if key in ("z4_east","z4_west"):
-        near,far= (0,-101) if key=="z4_east" else (-101,0)
-        for demand,index,correct,other in (
-                ("P1",near,(104.,60.,1.),(108.,96.,1.5)),("P2",far,(108.,96.,1.5),(104.,60.,1.))):
-            # H 较 L 先到位时，计时用实际 H 结束时刻而非 L 的秒数。
-            if index<0:
-                index=int(np.searchsorted(raw["H"]["t"],meta["planned_endpoint_t_s"]["H"]+.8))
-                index=min(index,len(raw["H"])-1)
+        # 按实际到达并稳定持位的观测坐标取样，两方向都重新验算 50° 有限视锥。
+        positions = columns(raw["H"], "xyz")
+        for demand, waypoint, correct, other in (
+                ("P1",(104.,69.4,16.4),(104.,60.,1.),(108.,96.,1.5)),
+                ("P2",(108.,109.,16.4),(108.,96.,1.5),(104.,60.,1.))):
+            index=int(np.argmin(np.linalg.norm(positions-np.asarray(waypoint),axis=1)))
             a=sight_h(raw["H"],correct,index,obs)
             b=sight_h(raw["H"],other,index,obs)
             sight.append(dict(case=key,demand=demand,t_s=raw["H"]["t"][index],
@@ -250,9 +255,9 @@ def check_case(directory,key,*,reference=None,events=None):
         gap=float(np.max(np.linalg.norm(np.diff(pos,axis=0),axis=1)))
         travel=pos[:,2]-terrain_height(pos[:,0],pos[:,1])
         track_max=float(np.max(corridor_xy(pos[:,:2]))) if role=="L" else 0.
-        cap=2.60 if key=="z3_temporary" else 10.0
+        cap=2.60 if key=="z3_temporary" else 8.0
         valid_band=(travel.min()>=.999 and travel.max()<=cap+.001) if role=="L" else (
-                     travel.min()>=14.999 and travel.max()<=25.001)
+                     pos[:,2].min()>=13.999 and pos[:,2].max()<=18.001)
         if fail: failures.append((role,"static",fail))
         if dynamic<1.54: failures.append((role,"traffic",(dynamic,which)))
         if len(contacts)!=1: failures.append((role,"contact",contacts[1]))
@@ -271,6 +276,22 @@ def check_case(directory,key,*,reference=None,events=None):
     distance=np.linalg.norm(columns(raw["L"],"xyz")-columns(raw["H"],"xyz"),axis=1)
     pair_min=float(distance.min()-2*math.hypot(R,H))
     if pair_min<2.04: failures.append(("L/H","spacing",pair_min))
+    # 从两机同刻实测取水平锚定距离，以及进入各自终点并持续停稳的时刻。
+    times=raw["L"]["t"]
+    xy_distance=np.linalg.norm(columns(raw["L"],"xy")-columns(raw["H"],"xy"),axis=1)
+    arrival={}
+    for role in ("L","H"):
+        r=raw[role]
+        settled=(np.linalg.norm(columns(r,"xyz")-refs[role][-1,1:4],axis=1)<=.10) & (
+                 np.linalg.norm(columns(r,("vx","vy","vz")),axis=1)<=.07)
+        tail=np.flatnonzero(~settled)
+        index=min(int(tail[-1])+1,len(times)-1) if tail.size else 0
+        arrival[role]=float(times[index])
+    endpoint_delta=abs(arrival["H"]-arrival["L"])
+    data.update(coop_max_xy_m=float(xy_distance.max()), coop_mean_xy_m=float(xy_distance.mean()),
+                L_arrival_s=arrival["L"],H_arrival_s=arrival["H"],coop_arrival_delta_s=endpoint_delta)
+    if xy_distance.max()>35 or xy_distance.mean()>18 or endpoint_delta>10:
+        failures.append(("L/H","cooperation",(float(xy_distance.max()),float(xy_distance.mean()),endpoint_delta)))
     if key=="z3_temporary":
         rows=raw["L"]
         waiting=(rows["t"]>=9.)&(rows["t"]<=16.)
@@ -300,9 +321,9 @@ def run_one(directory,case,build):
     started=time.monotonic()
     with (directory/"gazebo.log").open("w") as out:
         env=environment(build)
-        subprocess.run(["ign","sdf","-k",str(path)],check=True,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=30)
+        subprocess.run(["ign","sdf","-k",str(path)],check=True,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=90)
         subprocess.run(["ign","gazebo","-s","-r","--iterations",str(round(duration/.01)),"-v","2",str(path)],
-                       check=True,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=180)
+                       check=True,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=300)
     (directory/"wall_time_s.txt").write_text(f"{time.monotonic()-started:.6f}\n")
 
 
@@ -342,14 +363,47 @@ def save_seams(output):
     output_csv(output/"seam_windows.csv",windows)
 
 
+def leader_delay(directory, build):
+    """让 L 的实飞延后 12 s，确认 H 仍从实际 L 位置触发回防。"""
+    world = compose(directory, "z1", fast=True)
+    reference = references("z1")["L"]
+    nominal = directory/"L_nominal_reference.csv"
+    record(nominal, reference)
+    delay = 12.
+    hold = reference[reference[:,0] < delay].copy()
+    hold[:,1:4] = reference[0,1:4]
+    hold[:,4:7] = 0
+    hold[:,7] = reference[0,7]
+    late = reference.copy()
+    late[:,0] += delay
+    record(directory/"L_reference.csv", np.vstack((hold, late)))
+    sdf = ET.parse(world).getroot()
+    sdf.find("world/include[name='H']/plugin/leader_reference_path").text = str(nominal)
+    write_xml(sdf, world)
+    with (directory/"gazebo.log").open("w") as out:
+        subprocess.run(["ign", "gazebo", "-s", "-r", "--iterations", "2500", "-v", "2", str(world)],
+                       env=environment(build), check=True, stdout=out, stderr=subprocess.STDOUT, timeout=160)
+    low, high = (trace(directory, role) for role in ("L", "H"))
+    distance = np.linalg.norm(columns(high,"xy") - columns(low,"xy"), axis=1)
+    recall = high["source"] == "leader_recall"
+    assert recall.any() and distance.max() < 15, (distance.max(), recall.sum())
+    output_csv(directory/"leader_delay.csv", [dict(delay_s=delay, recall_samples=int(recall.sum()),
+               first_recall_s=float(high["t"][recall][0]), max_xy_m=float(distance.max()), status="PASS")])
+
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--build",default=Path.home()/".cache/subject2/a08-flight",type=Path)
     parser.add_argument("--existing",action="store_true")
+    parser.add_argument("--leader-delay", action="store_true", help="让 L 延后出发以验证 H 的实时回防")
     parser.add_argument("--cases",nargs="+",choices=CASES,default=list(CASES))
     args=parser.parse_args()
     output=args.output.resolve()
+    if args.leader_delay:
+        leader_delay(output, args.build)
+        return
     output.mkdir(exist_ok=args.existing,parents=True)
     rows,gates,blocked,sight,all_failures=[],[],[],[],[]
     for case in args.cases:

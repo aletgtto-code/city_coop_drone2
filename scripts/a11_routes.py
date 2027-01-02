@@ -6,29 +6,25 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from scipy.ndimage import gaussian_filter1d
 
 from a08_generate_airframe import ROOT
 
 CASES = yaml.safe_load((ROOT/"eval/private/feasibility/cases.yaml").read_text())
 DT=.05
-HIGH={
-    "south": [(18,24,18,0),(38,24,18,0),(53,27,18,0),(76,24,18,0)],
-    "west_north": [(24,36,18,90),(24,57,18,90),(24,83,18,90)],
-    "west_wait": [(24,44,18,90),(24,53,18,90)],
-    "junction": [(80,32,18,90),(80,45,18,75),(80,54,18,30),(88,60,18,0)],
-    "near_to_far": [(86,60,18,0),(86,60,18,0,2),(136,60,18,0),
-                    (136,65,18,90),(136,96,18,90),(125,96,18,180),(125,96,18,180,2)],
-    "far_to_near": [(125,96,18,180),(125,96,18,180,2),(136,96,18,0),
-                    (136,60,18,-90),(86,60,18,180),(86,60,18,0),(86,60,18,0,2)],
-    "full_block": [(14,24,20,0),(80,24,20,0),(80,60,20,90),(87,60,18,0),(87,60,18,0,2),
-                   (136,60,20,0),(136,96,20,90),(125,96,18,180),(125,96,18,180,2),
-                   (24,96,20,180),(24,32,20,-90)],
+# 观测目标使用 ENU 坐标；每类地标在 L 接近后才激活。
+OBSERVATION_POINTS = {
+    "z1": ((52.5,24,1.35),(66.2,22,1.35)),
+    "z2": ((24,47,3),(24,61,2.25),(24,72,3.55)),
+    "z3": ((80,59,1.2),(91,60,1.2)),
+    "z4": ((104,60,1),(108,96,1.5),(48.5,96,4.2),(63.5,96,5.3),(101,96,3.6)),
 }
+
 WALL=[(38,24,2,0),(41.8,24,2,0),(42.5,24,5.22,0),(51,24,5.22,0),
       (54,26.5,3.7,10),(66.4,26.5,3.7,0),(71,26.5,3.7,0),(75,24,2,0),(80,24,2,0)]
 EAST=[(39,96,2,0),(41.3,96,2,0),(42.5,96,6.02,0),(67.0,96,6.02,0),
       (75,96,2,0),(91.5,96,2,0),(93.2,96,4.38,0),(103.6,96,4.38,0),
-      (110,96,2,0),(123,96,2,0)]
+      (110,96,2,0),(110,96,2,0,53),(123,96,2,0)]
 WEST=[(130,96,2,180),(106,96,2,180),(104.3,96,4.38,180),(97.5,96,4.38,180),
       (93,96,2,180),(75,96,2,180),(68,96,6.02,180),(43,96,6.02,180),(39,96,2,180),
       (24,96,2,180)]
@@ -62,7 +58,7 @@ LOW={
                       (81,60,2,0),(95,60,2,0)],
     "crossing_empty": [(80,38,2,90),(80,79,2,90)],
     "ruins_east": EAST,
-    "ruins_west": WEST,
+    "ruins_west": [WEST[0],(110,96,2,180),(110,96,2,180,53),*WEST[1:]],
     "full_block": full_low(),
 }
 
@@ -117,11 +113,94 @@ def situate(points,role,graph=None):
     return np.asarray(result)
 
 
+def companion_reference(low, family, graph=None):
+    """使用 L 的同一时间轴和沿线进度规划 H，短时前探后自动收回。"""
+    t = low[:,0]
+    xy = low[:,1:3]
+    arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    speed = np.linalg.norm(low[:,4:6], axis=1)
+    landmarks = np.array(sum(OBSERVATION_POINTS.values(), ()) if family == "all" else OBSERVATION_POINTS.get(family, ()))
+    anticipation = np.zeros_like(t)
+    if landmarks.size:
+        # 只在当前 L 已接近的目标上短时提高前探距离；停车与临近终点撤回。
+        distances = np.linalg.norm(xy[:,None,:] - landmarks[None,:,:2], axis=2)
+        active = np.exp(-((distances.min(axis=1) - 12.) / 6.)**2)
+        anticipation = (3. + 9. * active) * np.clip(speed / .7, 0, 1)
+    lead = gaussian_filter1d(anticipation, 2.0/DT)
+    lead *= np.clip(t/8.,0,1) * np.clip((t[-1]-t)/11.,0,1)
+    coordinates = np.column_stack([np.interp(np.minimum(arc+lead,arc[-1]),arc,xy[:,i]) for i in (0,1)])
+    coordinates = gaussian_filter1d(coordinates, .60/DT, axis=0, mode="nearest")
+    initial = np.clip(t/8.,0,1)
+    final = np.clip((t[-1]-t)/8.,0,1)
+    taper = initial**3*(10+initial*(-15+6*initial)) * final**3*(10+final*(-15+6*final))
+    coordinates = xy + (coordinates-xy) * taper[:,None]
+    height = 16. + .4 * taper
+    xyz = np.column_stack((coordinates,height))
+    velocity = np.gradient(xyz, DT, axis=0)
+    heading = np.unwrap(low[:,-1])
+    if landmarks.size:
+        # 保持光轴围绕阶段目标偏航；目标远离视场时恢复巡线切向。
+        delta = landmarks[None,:,:2] - coordinates[:,None,:]
+        meters = np.linalg.norm(delta, axis=2)
+        score = abs(meters-13.)
+        target = np.argmin(score,axis=1)
+        dx,dy = delta[np.arange(len(t)),target].T
+        offset = np.arctan2(np.sin(np.arctan2(dy,dx)-heading), np.cos(np.arctan2(dy,dx)-heading))
+        weight = np.exp(-((meters[np.arange(len(t)),target]-13.)/7.)**2)
+        heading += gaussian_filter1d(offset*weight, 2.4/DT) * taper
+    if graph is not None:
+        times = sorted({0, *range(0,len(t),100),len(t)-1})
+        graph.extend(dict(node=i,t=float(t[k]),xyz=xyz[k].tolist(),yaw=float(heading[k]),
+                          incoming="coupled_progress") for i,k in enumerate(times))
+    return np.column_stack((t,xyz,velocity,heading))
+
+
+def ridge_observations(low, high, eastbound, nodes):
+    """在 L 的北路安全停留窗内完成一次 P1/P2 顺序换位，随后回到 L 上方。"""
+    times = low[:,0]
+    held = np.flatnonzero((abs(low[:,1]-110)<1e-10) & (abs(low[:,2]-96)<1e-10))
+    start = float(times[held[0]])
+    stop = float(times[held[-1]])
+    facing = 0 if eastbound else 180
+    targets = [(104,69.4,16.4,-90),(108,109,16.4,-90)]
+    if not eastbound:
+        targets.reverse()
+    start_pose=(110,96,16.4,facing)
+    # 三段五次曲线使用现有受限时标，观测段给实际相机留出稳定窗。
+    route=situate([start_pose,targets[0],(*targets[0],2.0),
+                   targets[1],(*targets[1],2.0),start_pose],"H")
+    if route[-1,0] > stop-start:
+        raise ValueError(("观测窗不足",route[-1,0],stop-start))
+    inside=(times>=start)&(times<=stop)
+    indices=np.flatnonzero(inside)
+    for col in range(1,8):
+        values=np.unwrap(route[:,col]) if col==7 else route[:,col]
+        high[inside,col]=np.interp(times[inside]-start,route[:,0],values)
+    # 首末 3 s 平滑接回伴随参考，确保重新入列时速度连续。
+    for edge, direction in ((indices[0],-1),(indices[-1],1)):
+        for k in range(1,min(round(3./DT),edge if direction<0 else len(high)-edge)):
+            j=edge+direction*k
+            u=(k*DT)/3.
+            blend=u**3*(10+u*(-15+6*u))
+            begin=high[edge,1:4]
+            high[j,1:4]=begin*(1-blend)+high[j,1:4]*blend
+    high[:,4:7]=np.gradient(high[:,1:4],DT,axis=0)
+    if nodes is not None:
+        nodes.extend(dict(node=f"observe_{i+1}",t=start+float(route[np.argmin(
+            np.linalg.norm(route[:,1:4]-target[:3],axis=1)),0]),xyz=list(target[:3]),
+                          yaw=math.radians(target[3]),incoming="blind_corner_observation")
+                     for i,target in enumerate(targets))
+    return high
+
+
 def references(case, graph=None):
     spec=CASES[case]
     nodes=graph if graph is not None else {"L":None,"H":None}
-    return {"L":situate(LOW[spec["l"]],"L",nodes["L"]),
-            "H":situate(HIGH[spec["h"]],"H",nodes["H"])}
+    low=situate(LOW[spec["l"]],"L",nodes["L"])
+    high=companion_reference(low,"all" if case=="l5_development" else case[:2],nodes["H"])
+    if case in {"z4_east","z4_west"}:
+        high=ridge_observations(low, high, case=="z4_east", nodes["H"])
+    return {"L":low,"H":high}
 
 
 def record(path,rows):

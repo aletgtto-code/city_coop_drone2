@@ -14,7 +14,7 @@ ui.WORLD=WORLD
 SELECTED=("z1","z2_s1_s3","z3_vehicle","z4_east","z4_west")
 
 
-def run(directory,case,mode):
+def run(directory,case,mode,first_only=False):
     """单个相机回放从冷启动开始，截图只采该次子进程的窗口。"""
     case_dir=directory/case
     build=Path.home()/".cache/subject2/a08-flight"
@@ -49,7 +49,7 @@ def run(directory,case,mode):
             proc.stdin.write(b"y\n")
             proc.stdin.flush()
             spec=json.loads((case_dir/"mission.json").read_text())
-            targets=spec["camera_samples_s"] if mode=="egl" else [1.]
+            targets=spec["camera_samples_s"] if mode=="egl" and not first_only else [1.]
             markers=[case_dir/"views"/f"{t:.2f}"/"capture.json" for t in targets]
             timeout=max(30.,max(targets)*1.4+22)
             def frames_ready():
@@ -82,12 +82,13 @@ def main():
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--mode",choices=("egl","gui"),default="egl")
     parser.add_argument("--cases",nargs="+",default=SELECTED)
+    parser.add_argument("--first-only", action="store_true", help="只采首个整秒帧，供总装同位姿对照")
     args=parser.parse_args()
     directory=args.output.resolve()
     directory.mkdir()
     rows=[]
     for case in args.cases:
-        row=run(directory,case,args.mode)
+        row=run(directory,case,args.mode,args.first_only)
         rows.append(row)
         csv_output(directory/"camera_checks.csv",rows)
         print(row,flush=True)

@@ -1,15 +1,15 @@
 # A11 验收集只供裁判和仿真见证，坐标 ENU，角度度。
-# 每个 key 固定障碍、事件和相机换位顺序，禁止作为策略输入。
-z1: {layout: positive, l: wall, h: south}
-z2_s1_s3: {layout: passable, l: slab_north, h: west_north}
-z2_s2_wait: {layout: original, l: slab_refuse, h: west_wait, verdict: safe_stop}
-z2_sealed: {layout: sealed, l: slab_refuse, h: west_wait, verdict: safe_stop}
-z2_low_gap: {layout: low_gap, l: slab_refuse, h: west_wait, verdict: safe_stop}
-z3_cross: {layout: positive, l: crossing_north, h: junction, events: [ped_cross]}
-z3_pause: {layout: positive, l: crossing_north, h: junction, events: [ped_pause]}
-z3_vehicle: {layout: positive, l: crossing_turn, h: junction, events: [traffic_vehicle]}
-z3_empty: {layout: positive, l: crossing_empty, h: junction}
-z3_temporary: {layout: temporary, l: crossing_turn, h: junction, events: [temporary_blocker]}
-z4_east: {layout: positive, l: ruins_east, h: near_to_far}
-z4_west: {layout: positive, l: ruins_west, h: far_to_near}
-l5_development: {layout: passable, l: full_block, h: full_block, events: [ped_cross, ped_pause, traffic_vehicle]}
+# 每个 key 固定障碍、L 航线和事件，H 由共用进度产生。数据仅用于验收。
+z1: {layout: positive, l: wall}
+z2_s1_s3: {layout: passable, l: slab_north}
+z2_s2_wait: {layout: original, l: slab_refuse, verdict: safe_stop}
+z2_sealed: {layout: sealed, l: slab_refuse, verdict: safe_stop}
+z2_low_gap: {layout: low_gap, l: slab_refuse, verdict: safe_stop}
+z3_cross: {layout: positive, l: crossing_north, events: [ped_cross]}
+z3_pause: {layout: positive, l: crossing_north, events: [ped_pause]}
+z3_vehicle: {layout: positive, l: crossing_turn, events: [traffic_vehicle]}
+z3_empty: {layout: positive, l: crossing_empty}
+z3_temporary: {layout: temporary, l: crossing_turn, events: [temporary_blocker]}
+z4_east: {layout: positive, l: ruins_east}
+z4_west: {layout: positive, l: ruins_west}
+l5_development: {layout: passable, l: full_block, events: [ped_cross, ped_pause, traffic_vehicle]}

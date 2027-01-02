@@ -17,6 +17,8 @@
 #include <ignition/gazebo/Util.hh>
 #include <ignition/gazebo/components/JointVelocityCmd.hh>
 #include <ignition/gazebo/components/Collision.hh>
+#include <ignition/gazebo/components/Model.hh>
+#include <ignition/gazebo/components/Name.hh>
 #include <ignition/gazebo/components/ContactSensorData.hh>
 #include <ignition/math/Quaternion.hh>
 #include <ignition/msgs/odometry.pb.h>
@@ -96,7 +98,14 @@ public:
     {
       if (!commandsFile.empty())
         throw std::runtime_error("choose either commands or reference_path");
-      LoadPath(pathFile);
+      LoadPath(pathFile, path);
+      // 只有 A11/A12 的 H 连接同一物理步的 L 实际机位。
+      const auto leaderFile = sdf->Get<std::string>("leader_reference_path", "").first;
+      if (!leaderFile.empty())
+      {
+        leaderName = sdf->Get<std::string>("coordination_leader");
+        LoadPath(leaderFile, leaderPath);
+      }
     }
     const auto contactFile = sdf->Get<std::string>("contact_log", "").first;
     if (!contactFile.empty())
@@ -162,7 +171,7 @@ public:
       if (path.empty())
         SelectCommand(start);
       else
-        FollowPath(start, transform.Pos(), attitude.Yaw());
+        FollowPath(start, transform.Pos(), attitude.Yaw(), ecm);
       nextDecision = start + decisionPeriod;
     }
     targetYaw = std::remainder(targetYaw + std::clamp(command.yawRate, -maxYaw, maxYaw) * dt,
@@ -329,7 +338,7 @@ private:
     }
   }
 
-  void LoadPath(const std::string &filename)
+  void LoadPath(const std::string &filename, std::vector<ReferencePoint> &points)
   {
     // 以真实仿真秒为索引，所有位置、速度、航向均在 ENU 中定义。
     std::ifstream input(filename);
@@ -345,29 +354,64 @@ private:
           throw std::runtime_error("bad reference sample " + filename);
       if (item[0] <= previous || item[0] < 0)
         throw std::runtime_error("unsorted reference " + filename);
-      path.push_back({item[0], {item[1],item[2],item[3]}, {item[4],item[5],item[6]}, item[7]});
+      points.push_back({item[0], {item[1],item[2],item[3]}, {item[4],item[5],item[6]}, item[7]});
       previous = item[0];
     }
-    if (path.size() < 2 || path.front().time != 0.0)
+    if (points.size() < 2 || points.front().time != 0.0)
       throw std::runtime_error("missing reference samples " + filename);
   }
 
-  void FollowPath(double time, const Vec &position, double yaw)
+  ReferencePoint PathAt(const std::vector<ReferencePoint> &points, double time) const
   {
-    // 由实际位置偏差形成 FLU 速度指令，继续通过 A08 限幅、姿态和 DART 积分。
-    const auto next = std::upper_bound(path.begin(), path.end(), time,
+    // 共享有序秒表插值，航向按最短弧跨过 ±π。
+    const auto next = std::upper_bound(points.begin(), points.end(), time,
         [](double t, const ReferencePoint &p) { return t < p.time; });
-    const auto &b = next == path.end() ? path.back() : *next;
-    const auto &a = next == path.end() ? path[path.size()-2] : *(next-1);
-    const auto u = std::clamp((time-a.time)/(b.time-a.time),0.0,1.0);
-    const auto aim = a.position + (b.position-a.position)*u;
-    const auto feed = a.velocity + (b.velocity-a.velocity)*u;
-    const auto wrap = [](double angle) { return std::remainder(angle, 2*std::acos(-1)); };
-    const auto setYaw = a.yaw + wrap(b.yaw-a.yaw)*u;
-    const Quat heading(0, 0, yaw);
-    const Vec corrected = feed + (aim-position)*1.25;
-    command = {time, heading.RotateVectorReverse(corrected), wrap(setYaw-targetYaw)/decisionPeriod};
+    const auto &b = next == points.end() ? points.back() : *next;
+    const auto &a = next == points.end() ? points[points.size()-2] : *(next-1);
+    const auto u = std::clamp((time-a.time)/(b.time-a.time), 0.0, 1.0);
+    return {time, a.position+(b.position-a.position)*u, a.velocity+(b.velocity-a.velocity)*u,
+            a.yaw+std::remainder(b.yaw-a.yaw, 2*std::acos(-1))*u};
+  }
+
+  void FollowPath(double time, const Vec &position, double yaw,
+                  const sim::EntityComponentManager &ecm)
+  {
+    // 超出跟踪误差带即缩回前探距离，持续从同一步的 L 真值重新定位 H。
+    auto target = PathAt(path, time);
     source = "reference";
+    if (!leaderPath.empty())
+    {
+      if (leaderBody == sim::kNullEntity)
+      {
+        const auto entity = ecm.EntityByComponents(sim::components::Model(),
+                                                    sim::components::Name(leaderName));
+        if (entity == sim::kNullEntity)
+          throw std::runtime_error("cooperation leader model is missing: " + leaderName);
+        leaderBody = sim::Model(entity).LinkByName(ecm, "body");
+      }
+      auto actual = sim::worldPose(leaderBody, ecm).Pos();
+      auto planned = PathAt(leaderPath, time).position;
+      actual.Z(0);
+      planned.Z(0);
+      const auto error = (actual-planned).Length();
+      const auto recall = std::clamp((error-.85)/3.0, 0.0, 1.0);
+      if (recall > 0)
+      {
+        auto offset = Vec(target.position.X(), target.position.Y(), 0) - planned;
+        auto adjusted = actual + Limit(offset*(1.0-recall), 28.0, 0.0);
+        target.position.X(target.position.X()*(1.0-recall)+adjusted.X()*recall);
+        target.position.Y(target.position.Y()*(1.0-recall)+adjusted.Y()*recall);
+        target.velocity.X(target.velocity.X()*(1.0-recall));
+        target.velocity.Y(target.velocity.Y()*(1.0-recall));
+        source = "leader_recall";
+      }
+    }
+
+    // 仍由 A08 限幅器对调位与回防加速度做连续约束。
+    const auto wrap = [](double angle) { return std::remainder(angle, 2*std::acos(-1)); };
+    const Quat heading(0, 0, yaw);
+    const Vec corrected = target.velocity + (target.position-position)*1.25;
+    command = {time, heading.RotateVectorReverse(corrected), wrap(target.yaw-targetYaw)/decisionPeriod};
   }
 
   void Receive(const ignition::msgs::Twist &message)
@@ -454,7 +498,9 @@ private:
   ignition::transport::Node::Publisher statePub, epochPub;
   std::mutex inboxMutex;
   std::vector<Command> inbox, script;
-  std::vector<ReferencePoint> path;
+  std::vector<ReferencePoint> path, leaderPath;
+  std::string leaderName;
+  sim::Entity leaderBody{sim::kNullEntity};
   std::ofstream trace, contactLog;
   std::vector<sim::Entity> collisionIds;
   std::string role, source{"hold"}, commandEpoch;

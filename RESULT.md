@@ -92,21 +92,15 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a12_launch_all.sh
 
 ---
 
-## A11 R01 双机四区复跑与 L5 可行性见证
-
-**独立验收通过，已推送 GitHub `main` 和 `step-A11-R01`。**
+## A11-R02 灾损街区双机协同见证
 
 ```bash
-cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a11_launch_all.sh
+cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a11_launch_all.sh --case l5_development
 ```
 
-Gazebo 和 RViz2 同时打开并保持暂停，输入 `y` 回车后运行。默认是 Z1，可加 `--case z3_temporary` 查看车辆暂时封堵后续飞，或加 `--case l5_development` 查看完整组合航线。RViz2 显示两路机载 RGB、浮点深度的预览图、TF 与仿真时间。
+Gazebo 与预配置 RViz2 启动后暂停。输入 `y` 开始完整 L5，`q` 或 `Ctrl+C` 退出。总图沿用 14 栋 7.5–12.0 m 灾损楼及四区塌落衔接，反例封顶 9.0 m。H 在 14–18 m 围绕 L 供视、前探并回防；DART 同步读取 L 实际机位，当低机偏差超出跟踪带时收回前探距离。12 s 延迟试验中，H 2.01 s 开始回防，实测最大水平距离 2.913 m。
 
-- 13 个固定用例各冷启动三次，39/39 通过，26 份两机轨迹在三次运行中的 SHA-256 逐份一致。四区包含越墙、绕墙、下穿、行人/车辆等待和恢复、Z4 两个方向换位。封死、窄缝和 S2 原型中心候选停稳，临时全堵组实际停稳后继续。
-- 全部用例均无 DART 实体接触。L 的静态最小外包余距 0.4216 m，至移动实体的保守最小余距 2.1671 m，双机保守最小间距 14.3243 m。
-- L5 用同一回合和时钟从 (14,24) 到 (24,32)，记录 316.55 s，实际空间航程约 395.50 m。五个交接处有前后两秒的双机状态记录。脚本可行性只供验收，世界冻结和切片在 A12 完成。
-- 四区五个工况保留 15 组双机机载 RGB、原始深度与位姿的整数纳秒同步样本。桌面复测中，输入 `n` 时仿真时钟保持 0.00 s，输入 `y` 后推进至 1.27 s。中断、`q` 和无窗口限时退出均回收本轮进程组。
-- 变更包括 `eval/private/feasibility/`、`scripts/a11_*`、`src/flight/flight_system.cc` 与共享窗口及同步入口。详细方法和复测命令见 [A11 说明](docs/methods/A11.md)。
+变更包括 `scripts/a11_{world,routes,verify,camera_verify}.py`、`src/flight/flight_system.cc`、`eval/private/feasibility/` 和 [A11 方法与复跑命令](docs/methods/A11.md)。证据在 `/home/a/city_coop_drone/review/subject2_review/A11/R02`，待独立复核。
 
 ---
 

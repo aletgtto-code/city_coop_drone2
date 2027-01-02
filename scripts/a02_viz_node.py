@@ -9,7 +9,7 @@
   world/base/road_surface.npz，向预配置全窗口 RViz2 实时发布三组 3D 可视化话题：
   1. /subject2/a02_site_markers：14 栋建筑体块（高亮核心遮挡楼 BLDG_IE_N）与道路网轮廓；
   2. /subject2/a02_route_markers：四类灾损区、等待区、恢复段、L1–L5 路线（精确抬升至
-     z0(x,y)+2.0 m 基准高度并随东坡道连续起伏）、双机初位 L(z=2m)/H(z=20m) 及 P1/P2 冲突点；
+     z0(x,y)+2.0 m 基准高度并随东坡道连续起伏）、双机初位 L(z=2m)/H(z=16m) 及 P1/P2 冲突点；
   3. /subject2/a02_hud_markers：监听 /clock 实时显示 [PAUSED - 等待终端输入 y] 或 [RUNNING]。
 坐标系与时间语义：
   - 世界坐标系：world（ENU：东 X、北 Y、天 Z，单位：m）；

@@ -15,7 +15,7 @@
   3. 四类灾损区、等待区、恢复段、起终缓冲与双机初位完整性校验；
   4. 路线族 L1–L6 覆盖与训练/测试布局签名零重复审计（核验 split_manifest.csv）；
   5. 从实装残核与固定有限视锥核验全街区网格，记录遮挡前后的同帧可见数及独立见证。
-  6. SDF 校验、目录隔离扫描与 scripts/a02_launch_all.sh 的 y 触发 + 三退出路径零残留校验。
+  6. SDF 校验、目录隔离扫描与 scripts/a02_launch_all.sh 的 y 触发 + 四退出路径零残留校验。
 ================================================================================
 """
 
@@ -41,7 +41,7 @@ from scipy.spatial.transform import Rotation
 
 # ==================== 第一部分：常量与路径配置 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R02")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R03")
 DEFAULT_LOG = REVIEW_DIR / "verify_a02.log"
 WORLD_NAME = "subject2_a02_site"
 CLOCK_TOPIC = f"/world/{WORLD_NAME}/clock"
@@ -78,7 +78,7 @@ def building_geometry(zones, world_path):
                 size = np.fromstring(geometry.findtext("box/size"), sep=" ")
                 points = np.array(np.meshgrid(*[[-.5, .5]] * 3)).reshape(3, -1).T * size
             else:
-                path = world_path.parent / mesh.findtext("uri")
+                path = world_path.parent / mesh.findtext("uri").removeprefix("file://")
                 if path not in vertices:
                     vertices[path] = np.array([line.split()[1:4] for line in path.read_text().splitlines()
                                                if line.startswith("v ")], dtype=float)
@@ -249,6 +249,22 @@ def verify_occlusion_conflict_3d(zones, log_lines, world_path=None):
     core = geometry[cp["occluder_building_id"]]["retained_core_col"]
     heights = {key: round(float(max(hi[2] for _, hi in bounds.values())), 6)
                for key, bounds in geometry.items()}
+    # 按实装顶点核验层高、梁高、设备接触和斜板与后翼之间的间隔。
+    details = {}
+    for name, bounds in geometry.items():
+        lower, upper = bounds["sill_course_0"]
+        floor_pitch = bounds["sill_course_1"][0][2] - lower[2]
+        roof_bottom, roof_top = bounds["tilted_roof_break"]
+        wing_bottom, wing_top = bounds["rear_upper_wing"]
+        horizontal_gap = np.maximum(wing_bottom[:2] - roof_top[:2], roof_bottom[:2] - wing_top[:2]).max()
+        details[name] = {"floor_pitch_m": float(floor_pitch),
+                         "clear_height_m": float(floor_pitch - (upper[2] - lower[2])),
+                         "equipment_seat_gap_m": float(bounds["roof_equipment"][0][2] - wing_top[2]),
+                         "slab_seat_gap_m": float(roof_bottom[2] - bounds["retained_core"][1][2]),
+                         "slab_wing_horizontal_gap_m": float(horizontal_gap)}
+    roof_ok = all(2.6 - 1e-6 <= v["floor_pitch_m"] <= 3.3 + 1e-6 and v["clear_height_m"] > 2.2
+                  and abs(v["equipment_seat_gap_m"]) < 1e-6 and abs(v["slab_seat_gap_m"]) < 1e-6
+                  and v["slab_wing_horizontal_gap_m"] >= 0 for v in details.values())
     assert all(math.isclose(heights[b["id"]], b["height"], abs_tol=1e-5) for b in zones["buildings"])
     assert all(np.allclose(limit, geometry[cp["occluder_building_id"]]["retained_core"][i])
                for i, limit in enumerate(core))
@@ -288,7 +304,7 @@ def verify_occlusion_conflict_3d(zones, log_lines, world_path=None):
                 witnesses[i] = [*batch[j].tolist(), int(possible[len(possible) // 2])]
 
     passed = (len(heights) == 14 and 6 <= min(heights.values()) <= max(heights.values()) <= 12
-              and core[1][2] >= 9.5 and both_poses == 0 and baseline_poses > 0
+              and roof_ok and core[1][2] >= 9.5 and both_poses == 0 and baseline_poses > 0
               and all(w is not None for w in witnesses))
     log_lines.append(f"[FINITE_FRUSTUM] origins={len(origins)}, yaw={len(yaw)}, "
                      f"both={both_origins}/{both_poses}, without_buildings={baseline_origins}/{baseline_poses}")
@@ -297,10 +313,10 @@ def verify_occlusion_conflict_3d(zones, log_lines, world_path=None):
             "both_visible_poses": both_poses, "both_without_occlusion": baseline_origins,
             "both_poses_without_occlusion": baseline_poses,
             "core_min_max_enu_m": [v.tolist() for v in core], "building_tops_m": heights,
-            "sample_p1_viewpoint": witnesses[0], "sample_p2_viewpoint": witnesses[1], "passed": bool(passed)}
+            "building_geometry_checks": details, "sample_p1_viewpoint": witnesses[0], "sample_p2_viewpoint": witnesses[1], "passed": bool(passed)}
 
 
-# ==================== 第四部分：隔离扫描、SDF 检查与一键启动三退出路径验证 ====================
+# ==================== 第四部分：隔离扫描、SDF 检查与一键启动四退出路径验证 ====================
 def check_isolation(log_lines: List[str]) -> Dict[str, Any]:
     """扫描整个 subject2 工程目录，核验零旧工程路径或违规旧场景引用。"""
     hits = []
@@ -364,7 +380,7 @@ def check_lingering() -> List[str]:
 
 
 def verify_a02_launcher_paths(log_lines: List[str], gui: bool) -> Dict[str, Any]:
-    """实测 scripts/a02_launch_all.sh 的 y 触发 + SIGINT、q 退出、--duration 2 三种真实退出零残留。"""
+    """实测 scripts/a02_launch_all.sh 的 y 触发 + SIGINT、q 退出、--duration 2 四种真实退出零残留。"""
     launcher = PROJECT_ROOT / "scripts" / "a02_launch_all.sh"
     mode = [] if gui else ["--headless"]
 
@@ -440,6 +456,28 @@ def verify_a02_launcher_paths(log_lines: List[str], gui: bool) -> Dict[str, Any]
             p2.wait(timeout=3.0)
     log_lines.append(f"[LAUNCHER-P2] q_exit -> {path2}")
 
+    # 路径 4：启动后先读取正的仿真时钟，再发送 q。
+    p4 = subprocess.Popen(["bash", str(launcher), *mode], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    path4 = {"passed": False}
+    try:
+        if wait_for_service(p4) and p4.stdin:
+            p4.stdin.write("y\n")
+            p4.stdin.flush()
+            time.sleep(3)
+            clock = read_sim_clock_once()
+            p4.stdin.write("q\n")
+            p4.stdin.flush()
+            code = p4.wait(timeout=12)
+            remaining = check_lingering()
+            path4 = {"clock_sec": clock, "exit_code": code, "lingering": remaining,
+                     "passed": bool(clock and clock > .01 and code == 0 and not remaining)}
+    finally:
+        if p4.poll() is None:
+            p4.terminate()
+            p4.wait(timeout=10)
+    log_lines.append(f"[LAUNCHER-P4] running_q_exit -> {path4}")
+
     # 路径 3：--auto-start --duration 2 自然退出
     p3 = subprocess.run(
         ["bash", str(launcher), *mode, "--auto-start", "--duration", "2"],
@@ -454,7 +492,8 @@ def verify_a02_launcher_paths(log_lines: List[str], gui: bool) -> Dict[str, Any]
         "path1_y_sigint": path1,
         "path2_q_exit": path2,
         "path3_duration_exit": path3,
-        "passed": bool(path1["passed"] and path2["passed"] and path3["passed"]),
+        "path4_running_q_exit": path4,
+        "passed": bool(path1["passed"] and path2["passed"] and path3["passed"] and path4["passed"]),
     }
 
 
@@ -468,7 +507,7 @@ def main() -> int:
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
     log_lines = [
         "================================================================================",
-        f"Subject2 A02 R02 街区总图、道路高程、路线族与三维遮挡验证日志 | 时间: {now_bjt}",
+        f"Subject2 A02 R03 街区总图、道路高程、路线族与三维遮挡验证日志 | 时间: {now_bjt}",
         "================================================================================",
     ]
 

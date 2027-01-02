@@ -4,15 +4,15 @@
 
 ---
 
-## A02 R02 街区灾损与固定视锥
+## A02 R03 街区灾损与固定视锥
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh
 ```
 
-Gazebo 和已配置的 RViz2 双窗开启后，输入 `y` 回车运行。14 栋楼实装顶高 7.5–12.0 m，街角残核 11.15 m。近地走廊上限 8 m，H 观测带 14–18 m，初高 16 m。696,249 个位置按 1° 扫描偏航，以 50° 固定下俯验证 P1/P2 同帧无遮挡位置数为 0，无楼体对照为 8,816。道路高程与 17 条路线签名与 R01 一致。
+Gazebo 和已配置的 RViz2 双窗开启后，输入 `y` 回车运行。14 栋楼实装顶高 7.5–12.0 m，街角残核 11.15 m。近地走廊上限 8 m，H 观测带 14–18 m，初高 16 m。696,249 个位置按 1° 扫描偏航，以 50° 固定下俯验证 P1/P2 同帧无遮挡位置数为 0，无楼体对照为 8,816。道路高程与 17 条路线签名与 R01 一致。楼层按残核重新分配，设备贴合后翼屋面，斜板按真实顶点落在残核上。暂停和运行中均可输入 `q`。
 
-更新 `config/criteria.yaml`、`world/zones.yaml`、`world/a02_site_layout.sdf`、A02 生成与核验脚本及[方法说明](docs/methods/A02.md)。证据位于验收目录 A02/R02。
+更新 `config/criteria.yaml`、`world/zones.yaml`、`world/a02_site_layout.sdf`、A02 生成与核验脚本及[方法说明](docs/methods/A02.md)。证据位于验收目录 A02/R03。
 
 ---
 
@@ -136,7 +136,7 @@ cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a07_verify_sequen
 | 步骤 | 轮次 / GitHub 标签 | 核心成果 | 单条 Ubuntu 终端运行命令（均暂停待输入 `y` 启动） |
 |---|---|---|---|
 | **A01** | R02 / `step-A01-R02` | 任务边界冻结、引擎选型、空引擎冷启动与零残留框架 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a01_launch_all.sh` |
-| **A02** | R02 待独立验收 | 160×120 m 灾损街区、道路坡面、路线划分、固定视锥 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh` |
+| **A02** | R03 待独立验收 | 160×120 m 灾损街区、道路坡面、路线划分、固定视锥 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh` |
 | **A03** | R02 待独立验收 | 半塌楼样板、13 套 PBR、21 个 OBJ、六路 Ogre2 证据 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh` |
 | **A04** | R02 / `step-A04-R02` | 场景一：断墙爬升/超高墙侧绕、钢筋锚固与墙后遮挡 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a04_launch_all.sh` |
 | **A05** | R01 / `step-A05-R01` | 场景二：悬空楼板正反例、双层交叠板与分块中空碰撞 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a05_launch_all.sh` |

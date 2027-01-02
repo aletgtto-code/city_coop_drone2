@@ -8,7 +8,7 @@
   本脚本是 A02 的核心程序化生成与几何建景工具，严格在 /home/a/city_coop_drone/execute/subject2/
   目录内生成以下全部正式交付产物（同时输出总图与划分清单至 A02 验收目录）：
   1. 灾前路面高程场与道路边界：
-     - world/base/road_surface.npz（0.5 m 分辨率 321x241 网格：x_grid, y_grid, z0_m, road_mask）
+     - world/base/road_surface.npz（0.5 m 分辨率 321x241 网格：x_vec, y_vec, z0_m, road_mask）
      - world/base/road_surface.yaml（显式声明 .npz 字段格式、单位、ENU 范围与光滑坡道解析公式）
   2. 街区建筑地块、道路网、四类灾损区、等待区、恢复段、起终缓冲与双盲区冲突对：
      - world/zones.yaml
@@ -18,8 +18,8 @@
      沥青路/标线/人行道、建筑立面轮廓、平滑坡道、四区标示与双机初始位置）：
      - world/a02_site_layout.sdf
   5. 验收证据图与训练/测试布局签名零重复清单：
-     - /home/a/city_coop_drone/review/subject2_review/A02/R02/site_plan.png
-     - /home/a/city_coop_drone/review/subject2_review/A02/R02/split_manifest.csv
+     - /home/a/city_coop_drone/review/subject2_review/A02/R03/site_plan.png
+     - /home/a/city_coop_drone/review/subject2_review/A02/R03/split_manifest.csv
 
 坐标系与单位：
   - 世界局部坐标系：ENU（X 东向 [0, 160] m，Y 北向 [0, 120] m，Z 天向高度 m）；
@@ -46,7 +46,7 @@ import yaml
 
 # ==================== 第一部分：工程路径与 160x120 m 街区全局几何常量 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R02")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R03")
 
 SITE_WIDTH_X = 160.0   # 东西向总长 160 m
 SITE_DEPTH_Y = 120.0   # 南北向总宽 120 m
@@ -490,6 +490,10 @@ def damaged_building_sdf(b: Dict[str, Any], material_for=None) -> str:
     h = b["height"]
     severity = {"轻损": 0, "中损": 1, "重损半塌": 2}[b["damage_grade"]]
     core_h = b.get("occlusion_core_height_m", h - (1.6, 2.5, 3.5)[severity])
+    # 在标称高度允许的范围内微调一般残核，给每层留足梁下净空。
+    floors = min(range(2, 5), key=lambda n: (max(n * 2.6 - core_h, core_h - n * 3.3, 0),
+                                             abs(core_h / n - 2.9)))
+    core_h = min(max(core_h, floors * 2.6), floors * 3.3)
     edge = -depth / 2
     parts = [f'<model name="{b["id"]}"><static>true</static>'
              f'<pose>{x} {y} 0 0 0 {yaw:.12f}</pose><link name="structure">']
@@ -525,19 +529,21 @@ def damaged_building_sdf(b: Dict[str, Any], material_for=None) -> str:
     # 残核内缩让窗框有真实进深。遮挡验算直接读 SDF 的这块实心碰撞几何。
     front = edge + 0.52
     box("retained_core", (0, 0.14, core_h / 2), (width - 0.66, depth - 0.76, core_h))
-    box("rear_upper_wing", (-width * .12, depth * .23, (h + core_h) / 2 - .24),
-        (width * .69, depth * .47, h - core_h + .06))
-    box("intact_parapet", (-width * .21, depth * .43, h - .21), (width * .49, .22, .42))
+    # 后翼顶板支撑设备；顶板底面与残核相接，设备底面与顶板齐平。
+    wing_top = h - .53
+    box("rear_upper_wing", (-width * .12, depth * .23, (wing_top + core_h) / 2),
+        (width * .69, depth * .47, wing_top - core_h))
+    box("intact_parapet", (-width * .21, depth * .43, h - .265), (width * .49, .22, .53))
     box("broken_parapet_return", (width * .15, depth * .31, h - .36), (.24, depth * .24, .54))
 
     # 临街层间梁、窗间柱和外挑窗台组成退入式开间，局部缺柱直接露出断层背板。
     bays = max(4, round(width / 3.35))
-    floors = max(2, min(4, round(h / 2.75)))
+    # 按残核而非女儿墙顶计算楼层，预留可核验的梁下净空。
+    step = core_h / floors
     for floor in range(floors):
-        step = core_h / floors
         z = floor * step
-        box(f"sill_course_{floor}", (0, front - .25, z + .28),
-            (width - .7, .43, .56), "curb_concrete")
+        box(f"sill_course_{floor}", (0, front - .25, z + .17),
+            (width - .7, .43, .34), "curb_concrete")
         for bay in range(bays):
             u = (bay + .5 - bays / 2) * (width - .9) / bays
             # 破口下宽上窄，并保留不规则半截边柱。
@@ -553,23 +559,33 @@ def damaged_building_sdf(b: Dict[str, Any], material_for=None) -> str:
             box(f"window_head_{floor}_{bay}", (u + .05, front - .31, z + step * .86),
                 (1.26, .26, .16), "curb_concrete")
 
-    # 沿破口布置斜塌楼板、锯齿残边与断口锚固钢筋。余高允许屋顶设备退到女儿墙以下。
-    mesh("tilted_roof_break", "fractured_slab", (width * .23, -depth * .16, core_h - .56),
-         (min(width / 7.8, 1.65), min(depth / 6.6, 1.55), 1), "fractured_concrete",
-         roll=.14 + .07 * severity, pitch=-.12)
+    # 在临街破口上方布置斜板。按 OBJ 实际顶点求最低点，板底接触残核，
+    # 并将斜板留在后翼的平面足迹以外，避免穿入屋面或后翼。
+    roof_scale = np.array([min(width / 9, 1.35), min(depth / 9, 1.18), .45])
+    roof_roll, roof_pitch = .055, -.045
+    slab_file = PROJECT_ROOT / "world/assets/meshes/fractured_slab.obj"
+    slab_vertices = np.array([line.split()[1:4] for line in slab_file.read_text().splitlines()
+                              if line.startswith("v ")], dtype=float) * roof_scale
+    r, p = roof_roll, roof_pitch
+    local_heights = (-math.sin(p) * slab_vertices[:, 0] +
+                     math.cos(p) * (math.sin(r) * slab_vertices[:, 1] +
+                                    math.cos(r) * slab_vertices[:, 2]))
+    mesh("tilted_roof_break", "fractured_slab", (width * .16, -depth * .26, math.ceil((core_h - min(local_heights)) * 1e6) / 1e6),
+         roof_scale, "fractured_concrete", roll=r, pitch=p)
     mesh("jagged_edge", "fractured_wall_segment", (width * .16, front - .16, core_h - 1.52),
          (.62, .37, .55), "fractured_concrete", angle=.04)
     mesh("anchored_rebar", "exposed_rebar_bundle", (width * .16, front - .23, core_h - .91),
          (.85, .40, .8), "rebar_rusted", pitch=.58, angle=-1.25, solid=False)
-    box("roof_equipment", (-width * .21, depth * .26, h - .35), (1.55, 1.1, .68), "curb_concrete")
+    box("roof_equipment", (-width * .21, depth * .26, wing_top + .265), (1.55, 1.1, .53), "curb_concrete")
 
     # 墙脚按灾损程度顺坡铺碎块，保留 Z3 车道；更大的路面塌落段由各分区布置。
-    mesh("fallen_apron", "rubble_mound_base", (width * .16, edge - .32, 0),
+    apron_ground = b.get("apron_ground", 0.0)
+    mesh("fallen_apron", "rubble_mound_base", (width * .16, edge - .32, apron_ground),
          (.84 + .3 * severity, .48 + .09 * severity, .47 + .25 * severity), "rubble_aggregate")
     for index in range(4 + 2 * severity):
         scale = 1.0 - .055 * index
         mesh(f"apron_fragment_{index}", "boulder_medium" if index < 3 else "boulder_small",
-             (width * .16 - 2.2 + .65 * index, edge - .91 - .17 * (index % 3), 0),
+             (width * .16 - 2.2 + .65 * index, edge - .91 - .17 * (index % 3), apron_ground),
              (scale, scale, scale), "fractured_concrete", angle=index * 1.41)
     parts.append("</link></model>")
     return "\n".join(parts)
@@ -897,8 +913,10 @@ def render_site_plan_png(zones: Dict[str, Any], anchors: Dict[str, Any], out_png
     # 5. 标注双机初始位姿与双盲区冲突风险点 P1 / P2
     l_init = zones["dual_uav_initial_poses"]["low_uav_L"]
     h_init = zones["dual_uav_initial_poses"]["high_uav_H"]
-    ax.scatter([l_init["x"]], [l_init["y"]], color="#00BFFF", edgecolor="black", s=160, marker="^", zorder=9, label="Start L(z=2m) & H(z=20m)")
-    ax.annotate("START\nL:z=2m, H:z=20m", (l_init["x"], l_init["y"]), xytext=(6, 9), fontsize=8, fontweight="bold",
+    # 用同一初位字符串生成图例与地图气泡，避免证据口径分离。
+    init_label = f'L(z={l_init["z"]:g}m) & H(z={h_init["z"]:g}m)'
+    ax.scatter([l_init["x"]], [l_init["y"]], color="#00BFFF", edgecolor="black", s=160, marker="^", zorder=9, label=f"Start {init_label}")
+    ax.annotate(f"START\n{init_label}", (l_init["x"], l_init["y"]), xytext=(6, 9), fontsize=8, fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.25", fc="#E8F8FF", ec="#0077AA"), arrowprops=dict(arrowstyle="->", color="#0077AA"), zorder=10)
 
     cp = zones["occlusion_conflict_pair"]
@@ -917,10 +935,17 @@ def render_site_plan_png(zones: Dict[str, Any], anchors: Dict[str, Any], out_png
     ax.set_ylabel("North Y (m) [ENU]", fontsize=11)
     ax.set_title("Subject2 A02 Master Site Plan (160 m x 120 m): Roads, Ramp, 4 Zones, Recovery/Wait, L1-L5 & P1/P2 Occlusion", fontsize=12.5, fontweight="bold")
     ax.grid(True, linestyle=":", alpha=0.35)
+    # 逐栋图例列出关联区、灾损等级和坍落方向。
+    grade = {"轻损": "light", "中损": "moderate", "重损半塌": "heavy"}
+    building_legend = "\n".join(
+        f'{b["id"]:<10} {grade[b["damage_grade"]]:<9} {b["collapse_side"]:<5} {b["linked_zone"][:2]}'
+        for b in zones["buildings"])
+    ax.text(1.015, .48, "V1.3 / A02-R03\nBuilding   Damage    Face  Zone\n" + building_legend,
+            transform=ax.transAxes, va="top", family="monospace", fontsize=8.2)
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8.5, framealpha=0.95)
     plt.tight_layout()
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_png, dpi=160)
+    fig.savefig(out_png, dpi=160, bbox_inches="tight", pad_inches=.18)
     plt.close(fig)
 
 

@@ -13,7 +13,7 @@
 # ==============================================================================
 
 schema_version: "1.0"
-plan_version: "V1.1"
+plan_version: "V1.3"
 created_step: "A01"
 created_time_bjt: "2027-01-01T20:30:00+08:00"
 status: "initial_draft_a01"
@@ -151,7 +151,7 @@ low_uav_corridor:
     applicable_scenarios: ["A04-A12", "B01-G05"]
     calibration_sample: "A04 高墙侧绕分界与 B01 走廊冻结"
     freeze_step: "B01"
-    version: "v0.1-draft"
+    version: "v1.3"
   centerline_sample_spacing:
     name: "参考中心线沿弧长等距采样间隔"
     unit: "m"
@@ -181,7 +181,7 @@ high_uav_observation:
     applicable_scenarios: ["A07-G05"]
     calibration_sample: "A09 双视角遮挡与建筑防碰撞核验"
     freeze_step: "A09"
-    version: "v0.1-draft"
+    version: "v1.3"
   altitude_band_max:
     name: "高空机相对原路面观测高度带上限"
     unit: "m"
@@ -190,7 +190,7 @@ high_uav_observation:
     applicable_scenarios: ["A07-G05"]
     calibration_sample: "A09 双视角遮挡与街区限高核验"
     freeze_step: "A09"
-    version: "v0.1-draft"
+    version: "v1.3"
   initial_altitude:
     name: "高空机标称初始高度"
     unit: "m"

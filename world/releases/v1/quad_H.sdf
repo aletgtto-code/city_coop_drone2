@@ -882,7 +882,7 @@
         </geometry>
       </collision>
       <sensor name="camera_H" type="rgbd_camera">
-        <pose>0.139 0 -0.055 0 0.78539816 0</pose>
+        <pose>0.139 0 -0.055 0 0.87266463 0</pose>
         <always_on>true</always_on>
         <update_rate>10</update_rate>
         <topic>/H/camera</topic>

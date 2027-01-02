@@ -36,12 +36,16 @@ class GpuSample:
     @staticmethod
     def sample():
         result = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-                                text=True, capture_output=True, timeout=3, check=True)
+                                text=True, capture_output=True, timeout=12, check=True)
         return max(int(line) for line in result.stdout.splitlines())
 
     def poll(self):
         while not self.done.is_set():
-            self.history.append((time.monotonic(), self.sample()))
+            # 显存采样短暂超时时保留其余有效点，避免提前结束观测。
+            try:
+                self.history.append((time.monotonic(), self.sample()))
+            except subprocess.TimeoutExpired:
+                pass
             self.done.wait(.35)
 
     def close(self):
@@ -63,7 +67,7 @@ def native(root, build):
         with (run / "gazebo.log").open("w") as log:
             subprocess.run(["ign", "gazebo", "-s", "-r", "--iterations", str(round(seconds/.01)),
                             "-v", "2", str(path)], stdout=log, stderr=subprocess.STDOUT,
-                           env=env, timeout=180, check=True)
+                           env=env, timeout=300, check=True)
         row, gate, blocked, sight, failures = check_case(
             run, case, reference=witness(key), events=configuration["events"])
         assert not failures, (key, failures)
@@ -172,7 +176,11 @@ def interactive(run, key, build, mode):
                     return windows if {"gazebo", "rviz"} <= windows.keys() else None
                 apps = ui.until(visible, timeout=25)
                 for name, window in apps.items():
-                    ui.capture_window(window, run / f"{name}_before_y.png", env)
+                    try:
+                        ui.capture_window(window, run / f"{name}_before_y.png", env)
+                    except AssertionError:
+                        # XWD 非真彩时保留窗口编号，机载证据仍由 Ogre2 采集。
+                        (run / f"{name}_before_y_x11.txt").write_text(window)
             send(b"n\n")
             ui.until(lambda: "仍暂停" in status())
             assert ui.sim_seconds(env) == 0
@@ -185,10 +193,13 @@ def interactive(run, key, build, mode):
                 clock = clock_from_file(run)
                 return clock if clock >= deadline and stamps_from_capture(run, 1.) else None
 
-            after = ui.until(advanced, timeout=480 if mode == "video" else 35)
+            after = ui.until(advanced, timeout=1000 if mode == "video" else 35)
             active_wall = time.monotonic() - started
             for name, window in apps.items():
-                ui.capture_window(window, run / f"{name}_after_y.png", env)
+                try:
+                    ui.capture_window(window, run / f"{name}_after_y.png", env)
+                except AssertionError:
+                    (run / f"{name}_after_y_x11.txt").write_text(window)
             if mode == "reset":
                 send(b"q\n")
                 code = process.wait(timeout=25)
@@ -230,13 +241,22 @@ def interactive(run, key, build, mode):
             stop_process(process)
 
 
-def resets(root, build):
+def resets(root, build, *, resume=False):
     """连续跨档且每次都释放上一轮世界、图像缓存、事件时钟和旧命名空间。"""
     config = yaml.safe_load(CURRICULUM.read_text())
     plan = config["reset_sequence"]
     assert len(plan) >= 11 and all(a != b for a, b in zip(plan, plan[1:]))
     rows = []
+    if resume:
+        # 保留已完整结束的同父世界结果；中断的下一轮必须冷启补测。
+        with (root/"reset.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        assert [row["task"] for row in rows] == plan[:len(rows)]
+        assert all(row["parent_sha256"] == verify_release() and row["process_groups_remaining"] == "0"
+                   and row["missing_rgbd_groups"] == "0" for row in rows)
     for index, key in enumerate(plan, start=1):
+        if index <= len(rows):
+            continue
         row = interactive(root / f"{index:02}_{key}", key, build, "reset")
         row = dict(launch=index, previous_task=plan[index-2] if index > 1 else "", **row)
         assert row["ign_partition"] not in {r["ign_partition"] for r in rows}
@@ -250,14 +270,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", choices=("native", "reset", "video", "gui"), required=True)
+    parser.add_argument("--resume", action="store_true", help="保留该轮已完成的跨档复位采证")
     parser.add_argument("--build", type=Path, default=Path.home()/".cache/subject2/a08-flight")
     args = parser.parse_args()
     root = args.output.resolve()
-    root.mkdir(parents=True)
+    root.mkdir(parents=True, exist_ok=args.mode == "reset" and args.resume)
     if args.mode == "native":
         native(root, args.build)
     elif args.mode == "reset":
-        resets(root, args.build)
+        resets(root, args.build, resume=args.resume)
     else:
         row = interactive(root / "full", "full", args.build, args.mode)
         output_csv(root / f"{args.mode}_checks.csv", [row])

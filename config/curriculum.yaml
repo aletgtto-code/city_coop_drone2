@@ -1,6 +1,8 @@
 # A12 五档同一父世界。弧段是 L5 锚线的平面米数，第三档有两个任务键。
 # 编排读取本文件，帧流和策略输入均不包含任务开关或事件时刻。
 version: v1
+plan_version: V1.3
+cooperation: {h_world_height_m: [14, 18], max_distance_xy_m: 35, mean_distance_xy_m: 18, max_arrival_delta_s: 10}
 parent: world/releases/v1/city.sdf
 route: L5_urban_combo_01
 split: dev

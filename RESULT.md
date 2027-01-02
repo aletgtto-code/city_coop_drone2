@@ -76,19 +76,15 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a07_launch_all.sh
 
 ---
 
-## A12 R01 冻结街区、五档切片与整街复跑
+## A12-R02 原位冻结整街、五档冷启与协同录制
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a12_launch_all.sh
 ```
 
-默认打开完整 L5 的 Gazebo 和 RViz2 两窗。确认两窗后输入 `y` 回车开始，按 `Ctrl+C` 或输入 `q` 回车退出。RViz2 显示双机 RGB、深度预览、TF 和仿真钟。添加 `--task clear`、`--task z1`、`--task z2`、`--task z4` 或 `--task z3` 可打开对应切片。
+Gazebo 和预配置 RViz2 打开后输入 `y` 运行。保留原 `world/releases/v1` 父世界路径，重冻逐字节一致，原生 EGL 启动通过。12 次冷启、11 次跨档共配对 360/360 组验收窗 RGB-D，六键 DART 物理见证零接触。整街五接缝全过，L5 实测双机最大水平距离 9.864 m、均值 4.227 m、到达时差 1.150 s，三维最小净距 9.764 m。4 组双机同位姿对照均无新遮挡或深度有效掩码差异。317 s 整街录屏有 4 处显式前帧驻留，原始时间戳完整保留于采证目录。
 
-- 冻结 `world/releases/v1/city.sdf` 与资产清单。五档共六个任务键，保留同一父世界的米制道路、14 栋楼体、同源碰撞、机模与传感器。畅通档使用登记的无灾损变体，第三档有 Z2 和 Z4 两个独立任务键。
-- 六个任务键均通过 DART 全段回放。完整 L5 实测 316.55 s，连续经过越墙、绕墙、等待、坡面、长短间隔和反向楼板，五处接缝前后各保留两秒双机状态。
-- 五档共 12 次冷启动、11 次跨档切换，双机初态、事件钟和缓存均复位，本轮进程组零残留。每轮前 3 s 的双机 RGB-D 共 360/360 组配对。冷启 4.47–4.60 s，设备级显存峰值 1251 MiB。Gazebo 与 RViz2 双窗口实测按 `n` 保持 0 s，按 `y` 推进至 3.39 s。
-- `full_block.mp4` 使用 3168 个同刻真实画面连续展示整街飞行。原始机载画面、剖面、接缝、层间碰撞和新遮挡归因随图册归档。坡段沿 A11 的 1 m 地面三角网，A02 道路掩码内的半米采样最大高程偏差 5.34 mm。
-- 变更包括 `world/releases/v1/`、`config/curriculum.yaml`、`routes/windows.yaml`、`world/events/integrated.yaml`、`scripts/a12_*` 及共用启动、同步和验证入口。实例化方法、冷启复现和实物简化方案见 [A12 说明](docs/methods/A12.md)。验收记录见评审总索引。
+变更包括 `config/curriculum.yaml`、`routes/windows.yaml`、`world/events/integrated.yaml`、`world/releases/v1/`、`scripts/a12_{atlas,release,verify}.py` 和 [A12 方法与复跑命令](docs/methods/A12.md)。图册、整街录像、接缝和双机距离表在 `/home/a/city_coop_drone/review/subject2_review/A12/R02`，待独立复核。
 
 ---
 

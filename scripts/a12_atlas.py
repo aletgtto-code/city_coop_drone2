@@ -35,6 +35,8 @@ def full_replay(source, native, evidence):
     for role in ROLES:
         prefix = raw[role][:len(native_raw[role])]
         assert np.array_equal(prefix, native_raw[role]), role
+    # 从同一回合实测双机轨迹派生距离和阶段，不将标注写入原机载视频。
+    separation, offsets, phase = collaboration(raw["L"], raw["H"])
     stamp = np.atleast_1d(np.loadtxt(run / "video_stamps.csv", delimiter=",", skiprows=1, dtype=np.int64))
     indexes = stamp // 100_000_000
     assert np.all(stamp % 100_000_000 == 0) and np.all(np.diff(indexes) > 0)
@@ -88,6 +90,10 @@ def full_replay(source, native, evidence):
                 center=(round(px),round(py))
                 cv2.circle(canvas,center,9,color,2,cv2.LINE_AA)
                 cv2.putText(canvas,role,(center[0]+11,center[1]+4),cv2.FONT_HERSHEY_SIMPLEX,.57,color,2,cv2.LINE_AA)
+            ix = min(np.searchsorted(raw["L"]["t"], clock), len(phase)-1)
+            status = f"{phase[ix]}  |  Separation {separation[ix]:.1f} m  |  Advance {offsets[ix]:+.1f} m"
+            cv2.putText(canvas, status, (20,670), cv2.FONT_HERSHEY_SIMPLEX, .62,
+                        (211,227,236), 1, cv2.LINE_AA)
             writer.write(canvas)
     finally:
         writer.release()
@@ -134,7 +140,7 @@ def compare_pairing(resets, previous, evidence):
     """同位置同朝向比对 A11 单区和 A12 总装的 Sensor 原始帧与同源碰撞。"""
     mapping = {"02_z1":"z1", "03_z2":"z2_s1_s3", "04_z3":"z3_vehicle", "05_z4":"z4_east"}
     active_model = {"z1": {"W1_climb_over_wall","W2_high_sidestep_wall","W2_post_debris","z1_streetscape"},
-                    "z2_s1_s3":{"slab_structures"}, "z3_vehicle":{"traffic_vehicle","corner_occluder_bldg"},
+                    "z2_s1_s3":{"slab_structures"}, "z3_vehicle":{"traffic_vehicle","BLDG_IE_S"},
                     "z4_east":{"z4_ruins_sequence"}}
     results, geometry, comparisons, ray_checks = [], [], [], []
     for folder,case in mapping.items():
@@ -301,6 +307,32 @@ def lines_of_sight(native, evidence):
     output_csv(evidence/"sightlines.csv",found)
 
 
+def collaboration(low, high):
+    """用 L 实测航向投影相对位移，标记伴随、前探、回防与同步收尾。"""
+    assert np.array_equal(low["t"], high["t"])
+    xy = columns(high,"xy") - columns(low,"xy")
+    distances = np.linalg.norm(xy, axis=1)
+    heading = np.column_stack((np.cos(low["yaw"]), np.sin(low["yaw"])))
+    advance = np.sum(xy * heading, axis=1)
+    change = advance - np.interp(low["t"]-1., low["t"], advance)
+    phase = np.full(len(low), "Accompany", dtype="U20")
+    phase[advance >= 5.] = "Scout"
+    phase[(advance > 2.) & (change < -.6)] = "Return and re-check"
+    phase[high["source"] == "leader_recall"] = "Return to L"
+    phase[low["t"] > low["t"][-1] - 8.] = "Finish together"
+    return distances, advance, phase
+
+
+def cooperation_csv(native, evidence):
+    """为整街的每一物理步提供实测水平距离、沿航向相对偏移和阶段。"""
+    run = native / "l5_development"
+    low, high = (trace(run, role) for role in ROLES)
+    distances, offsets, phase = collaboration(low, high)
+    assert distances.max()<=35 and distances.mean()<=18
+    output_csv(evidence/"coop_distance.csv", [dict(sim_time_s=t, distance_xy_m=d, advance_m=a, phase=p)
+               for t,d,a,p in zip(low["t"],distances,offsets,phase)])
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run",type=Path,required=True)
@@ -313,6 +345,7 @@ def main():
     verify_release()
     trajectory_plots(args.run/"native",folder)
     lines_of_sight(args.run/"native",folder)
+    cooperation_csv(args.run/"native",folder)
     city_images(args.run/"video",args.run/"resets",folder)
     compare_pairing(args.run/"resets",args.a11,folder)
     if not args.no_video:

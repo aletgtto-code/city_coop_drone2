@@ -1,6 +1,9 @@
 # A12 开发弧段，坐标沿 L5 方向。B01 在圆滑后复核各窗口投影。
 route: L5_urban_combo_01
 metric: horizontal_polyline_m
+plan_version: V1.3
+# 关键窗口内短前探，沿同一 L5 规划进度回防并同步收尾。
+cooperation: {nominal_lead_m: [0, 15], scouting_cap_m: 35, fixed_camera_pitch_deg: 50}
 sections:
   - {id: south_east, arc_m: [0, 66], entry: [14, 24], exit: [80, 24], deadline: [41.8, 24], conflict: Z1, recovery: [75, 24]}
   - {id: middle_north, arc_m: [66, 102], entry: [80, 24], exit: [80, 60], deadline: [80, 45.5], conflict: Z3, recovery: [80, 59]}

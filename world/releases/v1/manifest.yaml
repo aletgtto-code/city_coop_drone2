@@ -1,4 +1,5 @@
 version: v1
+plan_version: V1.3
 world: world/releases/v1/city.sdf
 frame: A02_ENU_m
 physics: DART
@@ -10,7 +11,7 @@ s2_transform_m:
 - 0
 initial_pose_enu_rad:
   L: 14 24 2 0 0 0
-  H: 14 24 20 0 0 0
+  H: 14 24 16 0 0 0
 traffic_offset_s: 72.85
 dynamic_allowlist:
 - ped_cross
@@ -23,104 +24,139 @@ models:
     xml_sha256: ec0c907f144c4b62175eaee7f17bcaaffed6289e558f48c233b589098b1ef1b4
     enabled_by: parent_geometry
   BLDG_S1:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 32.0 8.5 0 0 0 3.141592653590
     source: world/zones.yaml
-    xml_sha256: e66797c64e3280077be2c00b8b772c564f10035dd84b349ad46953e84f214c7f
+    xml_sha256: ecda7154582f682bfa8b69dc278c517f456f5a09b91adf52ca0ea747fec73fc9
     enabled_by: parent_geometry
   BLDG_S2:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 78.0 8.5 0 0 0 3.141592653590
     source: world/zones.yaml
-    xml_sha256: c688c41ce1cc58e916b1903e22cec5a87967c710e168b42d0f09d80761f199ab
+    xml_sha256: d969ace43d915008fe2b36a8d9f87959576a82c5ebfbc7ab7c1901876b77241e
     enabled_by: parent_geometry
   BLDG_S3:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 127.0 8.5 0 0 0 3.141592653590
     source: world/zones.yaml
-    xml_sha256: d69ab81fd768ff98edcb330efcd7f37069c8e0312dba1ad701740f4dd53b5dbe
+    xml_sha256: 45f532d33f7c98f5c72a91b7831c4c36edc23b868cfe615d2cd0df4a8582560e
     enabled_by: parent_geometry
   BLDG_N1:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 34.0 111.5 0 0 0 0.000000000000
     source: world/zones.yaml
-    xml_sha256: a199b4b1bf1af2e58b58c1407260917c65b8cbd23f7c16d753526ea50236101f
+    xml_sha256: 9387618052fb17a425d6d354f4f11af9f091e45a8c0db0988c45fc8f590830b4
     enabled_by: parent_geometry
   BLDG_N2:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 81.0 111.5 0 0 0 0.000000000000
     source: world/zones.yaml
-    xml_sha256: 33efe4bdc6641326d0d0530c4232f1192f6c212479c100686d19af040a775921
+    xml_sha256: d7b85e3f4470214e1513aa30ab6f240c676792f6cce9f0a7d8c64b2759c743d6
     enabled_by: parent_geometry
   BLDG_N3:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 128.0 111.5 0 0 0 0.000000000000
     source: world/zones.yaml
-    xml_sha256: 8348ce0ce62b991fff17b482280f5cfbe5b31506d9d9b664e038964ce779b5c2
+    xml_sha256: 91b73e37cb2e3f74d3bb148bfee6f86ee0138a90a50f8e93f3bcbbce2e7f4801
     enabled_by: parent_geometry
   BLDG_W1:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 8.5 45.0 0 0 0 1.570796326795
     source: world/zones.yaml
-    xml_sha256: 0774cd01c1942a6800037d5fbcb2f5c3263e4cdac584ff7214841ff94cc1010d
+    xml_sha256: 947cc524a1f163aa3765b3033a298c652549c26565207321711fc55a80a698b9
     enabled_by: parent_geometry
   BLDG_W2:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 8.5 76.0 0 0 0 1.570796326795
     source: world/zones.yaml
-    xml_sha256: ffe494af0d8ae0da473f34f80d8aa17275e5cc98ebd3522fe8571c1b2af937c1
+    xml_sha256: 7c13cee1b38282a4d1a6106c2c72c65076faeabab58c24a5b4624d7d72bd90c8
     enabled_by: parent_geometry
   BLDG_E1:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 151.5 45.0 0 0 0 -1.570796326795
     source: world/zones.yaml
-    xml_sha256: 1db7ed14f01b0bfe1c5e525f64b8ae906211b8b6c6d5cafbcb7819a12a409f61
+    xml_sha256: dc3994d0a0f01d10ea6e82536fdb8610f4ee9aed24d9d7763c84ff364c937ee3
     enabled_by: parent_geometry
   BLDG_E2:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 151.5 76.0 0 0 0 -1.570796326795
     source: world/zones.yaml
-    xml_sha256: 5d327dadc6c23d9ec044a7d1138390740af7aaa54da2c0d2e01fb7f06889822c
+    xml_sha256: ecd9908594b332095a5833e4e7c2c3bd85696f0ec543493e6c59d9829a3121f9
     enabled_by: parent_geometry
   BLDG_IW_S:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 52.0 45.0 0 0 0 0.000000000000
     source: world/zones.yaml
-    xml_sha256: c2625aedf0d8f5bf3d7ea163fcdf269c2fd5c2d66112211731d9e08e5a6559f1
+    xml_sha256: 112f178a75c1c69b1403d34a0b407d72a9aae7e0bc093434e87b0e1719559e36
     enabled_by: parent_geometry
   BLDG_IW_N:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 52.0 75.0 0 0 0 -1.570796326795
     source: world/zones.yaml
-    xml_sha256: 3e2ad59f0fff5ce922cf606e36ada5edf515b5fffc79cbf06d53e1d94708e1fa
+    xml_sha256: ace0f366b51c40a883aabb3cf1c06cc9d1823a5d079103276d33bf5911d98e63
     enabled_by: parent_geometry
   BLDG_IE_S:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 108.0 42.5 0 0 0 -1.570796326795
     source: world/zones.yaml
-    xml_sha256: 5958cbcf6c465b5342866a194a88436b1268f520fea45743aa56b96caf7e21c8
+    xml_sha256: 33936055970e176298d46bb54f8485e25728b58a87c94a061b681c1b66c2a66f
     enabled_by: parent_geometry
   BLDG_IE_N:
-    origin_pose_enu_rad: 0 0 0 0 0 0
+    origin_pose_enu_rad: 108.0 77.5 0 0 0 0.000000000000
     source: world/zones.yaml
-    xml_sha256: 2074daaacd7a22863fc6827e2101b7b922ad03502f0f58099d1176cd8540f19d
+    xml_sha256: f5651828e99c8a0617e1041555bd63eb315923436a24b95bdda40578627e8789
+    enabled_by: parent_geometry
+  w1_north_collapse:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/wall.sdf
+    xml_sha256: 79066e5692cb423b6d7882fdf4c321b20962ed66998b0e8b29881e41c121d85c
+    enabled_by: parent_geometry
+  w2_south_collapse:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/wall.sdf
+    xml_sha256: 00775541a373230682da0e1125041f3d914e355f4e6ff4ec5b1929c285c4c728
+    enabled_by: parent_geometry
+  w1_source_spall:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/wall.sdf
+    xml_sha256: ec301d5527548cb78d517972a66d506c652df6370018d726e1d4656e52d67f31
+    enabled_by: parent_geometry
+  w2_source_spall:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/wall.sdf
+    xml_sha256: d123d58e707a2555710c1b20de9d9569fff645d1ce960baa84ee8ea1cafbbd68
     enabled_by: parent_geometry
   W1_climb_over_wall:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/wall.sdf
-    xml_sha256: 4135ffedb787b2b2ff187214adfc5e0a63a9e4f13f34cb0edd284393da64275c
+    xml_sha256: baef541bf82707df87d3f67fcc1e8bc1fe35056db3a7637c398754d5abd30f27
     enabled_by: parent_geometry
   W2_high_sidestep_wall:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/wall.sdf
-    xml_sha256: 4f45e27ce17a12e514396c7950ff18b92a304cc9154b2662dbff15437732c14e
+    xml_sha256: d9af0500038472b5694b2a619f497dd693f3fbf146897c156cacbbcd0bfec997
     enabled_by: parent_geometry
   W2_post_debris:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/wall.sdf
-    xml_sha256: a562367956ebd0c9f119bc69ff5c365e9abfeb7ab88e739c2e3bb477964330dd
+    xml_sha256: 46c4fa2a42c9e90520cf11766219d53c7c58fe50636a5d04d9732e3d6c6fa847
     enabled_by: parent_geometry
   z1_streetscape:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/wall.sdf
-    xml_sha256: c18cb7d38e4b8625246404a03ecce7d8769a0a5d09fd10741bfe6908b6aed343
+    xml_sha256: d2bf34a6902d2a93e8c8bfddef29fec3f83894c54d49e7d6e2e49679dcf961a6
+    enabled_by: parent_geometry
+  s1_west_tear:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/slab.sdf
+    xml_sha256: d40b393610a3594b973a379f92015ce8a99a81dce47c758e4dc6490a8543068c
+    enabled_by: parent_geometry
+  s2_west_tear:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/slab.sdf
+    xml_sha256: ab9bd95806bf1fc152d08c4fb2cb14cba987d9c49c7c79fadc17323919fadeb9
+    enabled_by: parent_geometry
+  s3_west_tear:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/slab.sdf
+    xml_sha256: fde0f66905ad600039abcb97ae3ccae56241065919b7defd434b57f701ac437c
+    enabled_by: parent_geometry
+  s3_lower_west_tear:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/slab.sdf
+    xml_sha256: 4ce16b22dfe7f88ad3a25038d595e92604dc1e97811a4416fdb078d19b3e6acf
     enabled_by: parent_geometry
   slab_structures:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/slab.sdf
-    xml_sha256: ee91b36c20ac625aafe4c58082df702ae0128b1c228e788943dedde0e87d9cd2
-    enabled_by: parent_geometry
-  corner_occluder_bldg:
-    origin_pose_enu_rad: 0 0 0 0 0 0
-    source: world/zones/traffic.sdf
-    xml_sha256: db0eb2e04c337ffdfd1509392870331f7fa6a244843cfeb9b2bd763703ec3da7
+    xml_sha256: 34d3586ef04d6f1f8399d8cabb67d188d1f9abf6285ca7905328013a08a344ad
     enabled_by: parent_geometry
   traffic_vehicle:
     origin_pose_enu_rad: 94 60 0.08 0 0 3.1415927
@@ -140,7 +176,27 @@ models:
   z4_ruins_sequence:
     origin_pose_enu_rad: 0 0 0 0 0 0
     source: world/zones/sequence.sdf
-    xml_sha256: e4f0a955831fb5d9f14d0f75a7385ace09ccf221a147ab6e180e198a359f9d02
+    xml_sha256: 71ec5a8f9510265a6adb1a45a6912b6fb5f0cfb697151dda7f4982717cfb7a43
+    enabled_by: parent_geometry
+  r1_from_north:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/sequence.sdf
+    xml_sha256: db658a64ed5bd4e223599fc334bf28134f0a649a08c22dd4cd229ddc2f6dabc5
+    enabled_by: parent_geometry
+  r2_from_north:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/sequence.sdf
+    xml_sha256: 15092d63216aae2fd2aaf283ecc94c7198ec59d8822f4bee5118071225b8c110
+    enabled_by: parent_geometry
+  r3_from_north:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/sequence.sdf
+    xml_sha256: d006fb477485c0d965fee585f29ef9940d7036c6c92aee3ea7b3412d65a9b679
+    enabled_by: parent_geometry
+  r3_from_northeast:
+    origin_pose_enu_rad: 0 0 0 0 0 0
+    source: world/zones/sequence.sdf
+    xml_sha256: cd1642a37b4881fefcd5ab36b500aafa42c51ac49bba433437f1cbac4bd9b589
     enabled_by: parent_geometry
   diagnostic_overview:
     origin_pose_enu_rad: 0 0 0 0 0 0
@@ -148,10 +204,10 @@ models:
     xml_sha256: cbe86b4ed06efda97c84a1ec25fc977f02f8533fcba49ccf8a9a476a1859fe29
     enabled_by: parent_geometry
 inputs_sha256:
-  config/cameras.yaml: e2e6b94abf7d40aff58ac2786df521d86366296fd24aacaf43b1bc2117f26107
-  config/curriculum.yaml: 200f2094c3c7e2f31e14687b64028a730e15e9e0b977cc9aaf369d3bee1b54d9
+  config/cameras.yaml: 52ddba778946893a08cfed9d90150ad7d8b5f473dde130b401844220b941fc53
+  config/curriculum.yaml: 2284c72de5280a7a1bb245a46bd9c99685a32d6dd7be17b0f902e7baedb3e24c
   config/vehicle.yaml: d0046495796f449f40b845b0d8d68a6d232c384f3ca5379187bf09353d0f0143
-  eval/private/feasibility/cases.yaml: 2d519df73b922ab499de0710544f156ef1c7f5433ba3e52a1384931191470cf3
+  eval/private/feasibility/cases.yaml: 52a065dfcd4f1234528c1e5a06fcbc8166e978627f558bfbf8e7711f809fb971
   models/airframe/quad_v1/meshes/arm.obj: 1bc17a0ad9d237d85262ffaa6ca84340b712d5fa686fb46186f85403515926f5
   models/airframe/quad_v1/meshes/battery.obj: 96276e130b8a9bd87762e221b10c150d5e5daf396dbb4fbec67dedc423bf2139
   models/airframe/quad_v1/meshes/blade_-1.obj: 0d1b6bf83042b236c4cb7843cf3adcb3b33c380663462c2a156734ff575b261c
@@ -161,17 +217,21 @@ inputs_sha256:
   models/airframe/quad_v1/meshes/top_cover.obj: 7698803c1c0114c6f5d74c208710e3c960ba4da42d411a4e0a9a3128a61258f9
   models/airframe/quad_v1/model.sdf: 05e1a6a1491074ab92079e2cbe496088aa9432eb60058f8a0232b28c218d54f8
   routes/anchors.yaml: 45739ada59369d1e5f3b5cb9fdba72e46c0525554929d1b73cccf0d9f4629830
-  routes/windows.yaml: 1f3a5010bbd845ff89553ec1ff6eb425764b9090885b7b75738e2ef8ed2cdc5b
-  scripts/a09_world.py: 3c74e2a322e3e79f573efc06684eefaf587eb9dd7cfc21c4121f8bb401362929
-  scripts/a10_geometry.py: 047f2effd6391ae7f1ba7ef0726fb4b427c4b6eff84f29a62b29e528889e87ec
-  scripts/a11_routes.py: 888445482fec11a3b0e3da65a996c489fd56b90858c1f7e1c0a13edc9c6d3868
-  scripts/a11_world.py: 1f34fb04bfa80f744ba35328c6a90166fe58e30339622e14337a33d669f6991b
-  src/flight/flight_system.cc: df9ce3a167beaac553a9bfe7fffaa7fb7c42e1d8df52a2f84e5a03009294c711
+  routes/windows.yaml: 10761f90de4792d5f498ff61e55a0203f8950c3e3b72a0e2203dacf7b6824af6
+  scripts/a02_build_site_and_routes.py: f633d934c270090a978c3c6891628133d615b5b2cf353059c3b1c380b4607e54
+  scripts/a04_build_wall_zone.py: 42e8b372486c7ad0d546ffb3f5e5f21b0ab7f1ee32006e13d425c06bd63b8638
+  scripts/a09_world.py: f2984ddad87b2eeda900391206714b18c048be42459897ffe664945d9d17b822
+  scripts/a10_geometry.py: 014c5a011fa4e1c84627e0ecef7fb26601cc1cae209735c14f88151604abad65
+  scripts/a11_routes.py: 50f1336568972e0a3d80401b23a23518b6aa9bc0191707edb21c59d65fb003db
+  scripts/a11_world.py: e3ade7c75025c20cc528767c20ee948e8b93f4ae37a0ff778f78203b3902e5df
+  src/flight/flight_system.cc: 71e6044fbad655b81cadf06c9886f0e622e70a9ffce3235083bff896c33def61
   src/flight/traffic_fixture.cc: 96c10aebbaa53caf9aea165cd3dd9c0ecfb53ad1c0ebaefdff4bce40e0237322
   world/a01_empty_engine.sdf: ad739f6485c08314a4f9c2c9dee70589fb73e3d72ee96e7865821cac1e92da89
-  world/assets/catalog.csv: 5e1f4159e41f948df16f118a55f696831f57fa01ebf326bbc01ffd9b9ca3f25e
+  world/assets/catalog.csv: a29370db5e6f55eec80c95fd3aa7225f77691e9b8254613f8e1e965354875e5c
   world/assets/meshes/boulder_large.obj: 3ebdc1b3833be738b50a39e6abf5d569313f4e5802ddfb4e8040ecec610cc0a7
   world/assets/meshes/boulder_medium.obj: fb2cc29fd36a652cde389f09dd66f5d94c4dd54736e749392e1d1239b62c3269
+  world/assets/meshes/boulder_small.obj: 3d09ff82f6c6c259b061232f7317db9e6861fe36f94466ba8645512ee29db38c
+  world/assets/meshes/damaged_parapet.obj: cdba0e1d710609c31d256af8c542c1ee997e5a8baf587898b690870853841465
   world/assets/meshes/exposed_rebar_bundle.obj: c8ff7f4995adbadf50db9e716363eb6a3cadf5c086197ee2698944f277b2bc03
   world/assets/meshes/fractured_slab.obj: 11362a2804be4d67b600a94bd4fbf66cfecd9abdb4242628e9bf55ae815419b1
   world/assets/meshes/fractured_wall_segment.obj: 13135b40e940471701465c422dd7605e71f2d532b3f8cc2afa0fbb12c14a34a3
@@ -213,19 +273,19 @@ inputs_sha256:
   world/assets/textures/window_glass_normal.png: bdf6abff31766ab5e500920daafe6a85345c701e6dc945933a1f4d8f95d0064d
   world/assets/textures/window_glass_rough.png: 8c39a28accde5ace67dd1a03ea3d5e45efa6ea1ee9c22f8a14fec062f45b0e8e
   world/base/road_surface.npz: bcbe27c543de38a48907649ac4f7e6ce7ed183cd762e21ab5da62d401380aada
-  world/collision_manifest.csv: b8ece43cd11024e8cca8daa1c03953997b1723bcff89accfd7112ceac2ece27d
-  world/events/integrated.yaml: 987755f73dc963ba7664e186bf876f3064edf67fbe901ee9dd049b9b810660ae
+  world/collision_manifest.csv: b82390d98764a5863255d51ccb5630ec37e2a97fe0752f39ae8f138bee4f38dd
+  world/events/integrated.yaml: 6df7668669a028e845d0f6f905bc2545b3e95909a63ce9be9c1bbda02069364e
   world/events/traffic.yaml: c07081fabe7de456bbdb51c7ed0b7f8242fa0a77754edbbe051323d5c93cbd3b
-  world/zones.yaml: c41eae4ea1d975ccc491022b729f61a55ae9fc4063f3f5902596e16decc8a982
-  world/zones/sequence.sdf: 7adae9b6aae0ba75af6b1e93cdf52525fbb660a367b7b249622ee2630f52c82d
-  world/zones/slab.sdf: 7bffda990799d963dc21f1572ac5d32060f4bf34a4f80e4c014974ad5491ea92
-  world/zones/traffic.sdf: 449de8b08f1dea3dae1fee96e816fafc481b22f69590df5e67d6e740b4381df2
-  world/zones/wall.sdf: 68d619651c0b35f1725f140dd902d662833933c65c52d881c5693cb94b9e0874
+  world/zones.yaml: f2aca7149ebbb525fd3bfa07bfb3f62d2cbf927f54412ecf90eea7b3935d750a
+  world/zones/sequence.sdf: 041fd5a45dbbe1f3cccac85a93408d5df317823c048dbb2e50353aae04ae81ff
+  world/zones/slab.sdf: aa3ad61a6ec63ffa39f43cfce73ede869624e8de821f68b562ba8b4890aa0684
+  world/zones/traffic.sdf: 576a2c916923891097aad30f310fef3b399e0462a0d7c7ea4e65c68e58a3f47b
+  world/zones/wall.sdf: 05c27872941b233fe72e9b42d64ebc8e70682397b6e80d8ae1445ea098e15d74
 release_sha256:
-  city.sdf: 3c3b165db733d366b07d425c2fe8d6778feb6f05a4e710a0b2bd888258cae668
+  city.sdf: fd634510c82b2fae397aafe9bced8c39b5b65f9db6496a43ad31773db92369c6
   ped_cross_motion.csv: d8029cc82a80064c82829a7f4e40d43c1b1649277ef43f9acf7ee2bd51953603
   ped_pause_motion.csv: 3dd0475b5c35f57275bd605988c1b86ae489a463f31b7b735cdf2b5257be77f3
-  quad_H.sdf: 8d31d32af7c1d5e67dac17f6fca9da57d3ff37b1cfd4f1134c43dfcaf2f3546c
+  quad_H.sdf: 509d1750ad730c27b68028aa8a2177c0749e3118fe701000f449530b9ac85eac
   quad_L.sdf: b48f89eb6584e2b4dd501df17d307d1262be7abda15c5c01c1f0600f652feda3
   terrain_asphalt.obj: df3a13075e56c8a4f0f1fe7d20a8165168929b537fafa76dd18366429ead9b55
   terrain_ground.obj: b2ea6737afc99b99fb11ed23b8372cc73fe1642dab30f013d1c08597391982e4

@@ -12,7 +12,7 @@ Z4:
     P1: [104.0, 60.0, 1.0]
     P2: [108.0, 96.0, 1.5]
   observation_windows_full_s:
-    P1: [55.4, 57.4]
-    P2: [106.0, 108.0]
+    P1: [111.5, 113.5]
+    P2: [181.0, 183.0]
   trigger: scheduled_observation_window
   scene_marker: absent

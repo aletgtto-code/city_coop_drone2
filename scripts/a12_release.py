@@ -15,7 +15,7 @@ import yaml
 from a08_generate_airframe import MODEL, ROOT, child, fmt, write_xml
 from a08_world import ROLES, look_at
 from a09_world import ACTORS, SOURCES
-from a11_routes import HIGH, record, references, situate
+from a11_routes import companion_reference, record, references, situate
 from a11_world import GROUPS, compose, traffic_file
 
 RELEASE = ROOT / "world/releases/v1"
@@ -33,8 +33,8 @@ RENDERED_SCENES = {"terrain_asphalt.obj", "terrain_ground.obj", "quad_L.sdf", "q
 def witness(task):
     """选择已验轨迹，畅通变体单独走南路同轴 24 m。"""
     if task == "clear":
-        return {"L": situate([(14, 24, 2, 0), (38, 24, 2, 0)], "L"),
-                "H": situate(HIGH["south"][:2], "H")}
+        low = situate([(14, 24, 2, 0), (38, 24, 2, 0)], "L")
+        return {"L": low, "H": companion_reference(low, "clear")}
     return references(WITNESSES[task])
 
 
@@ -62,6 +62,7 @@ def sources():
         "world/zones.yaml", "world/base/road_surface.npz", "world/assets/catalog.csv", "world/events/integrated.yaml",
         "world/events/traffic.yaml", "world/collision_manifest.csv", "scripts/a11_routes.py",
         "scripts/a11_world.py", "scripts/a10_geometry.py", "scripts/a09_world.py",
+        "scripts/a02_build_site_and_routes.py", "scripts/a04_build_wall_zone.py",
         "world/zones/wall.sdf", "world/zones/slab.sdf", "world/zones/traffic.sdf",
         "world/zones/sequence.sdf", "models/airframe/quad_v1/model.sdf",
         "src/flight/flight_system.cc", "src/flight/traffic_fixture.cc",
@@ -93,8 +94,11 @@ def freeze(directory):
                 node.text = "model://" + name
         for include in world.findall("include"):
             plugin = include.find("plugin")
-            for key in ("reference_path", "trace", "contact_log"):
-                plugin.remove(plugin.find(key))
+            # 冻结件只有可移植资产，单次协同时表在启动切片时注入。
+            for key in ("reference_path", "leader_reference_path", "trace", "contact_log"):
+                node = plugin.find(key)
+                if node is not None:
+                    plugin.remove(node)
         for node in world.findall("model/plugin/trajectory"):
             node.text = "model://releases/v1/" + Path(node.text).name
         for artifact in sorted(RENDERED_SCENES | {f"{actor}_motion.csv" for actor in ACTORS}):
@@ -126,7 +130,7 @@ def freeze(directory):
                         "xml_sha256": sha256(ET.tostring(node)).hexdigest(),
                         "enabled_by": "event_allowlist" if name in ACTORS else "parent_geometry"}
     metadata = {
-        "version": "v1", "world": "world/releases/v1/city.sdf", "frame": "A02_ENU_m",
+        "version": "v1", "plan_version": "V1.3", "world": "world/releases/v1/city.sdf", "frame": "A02_ENU_m",
         "physics": "DART", "dt_s": .01, "lighting": "A01 sun and Ogre2 scene",
         "s2_transform_m": [0, 13, 0], "initial_pose_enu_rad": {i.findtext("name"): i.findtext("pose")
                                                               for i in world.findall("include")},
@@ -190,6 +194,9 @@ def instantiate(directory, task, *, fast=False, camera_rate=.85, overview_video=
         ref = directory / f"{role}_reference.csv"
         record(ref, refs[role])
         child(plugin, "reference_path", ref)
+        if role == "H":
+            # 由冻结世界的 H 继续在 DART 内读取 L 实际进度。
+            child(plugin, "leader_reference_path", directory / "L_reference.csv")
         child(plugin, "trace", directory / f"{role}_trace.csv")
         child(plugin, "contact_log", directory / f"{role}_contacts.csv")
     for node in world.iter():
@@ -199,7 +206,7 @@ def instantiate(directory, task, *, fast=False, camera_rate=.85, overview_video=
     # 用例配置和时基写入裁判目录，机载同步节点仅读样本时刻和记录模式。
     samples = [1., round(end["L"] * .55, 1), round(max(end.values()), 1)]
     if task == "full":
-        samples = [1., 32., 46., 88., 106., 140., 164., 184., 205., 223., 251., 282., 305., 315.]
+        samples = [1., 32., 46., 88., 112.5, 140., 164., 182., 205., 223., 251., 282., 305., 313.]
     initial = {role: rows[0, 1:4].tolist() + [float(rows[0, -1])] for role, rows in refs.items()}
     case = WITNESSES.get(task, task)
     metadata = dict(task=task, case=case, run_id=directory.name, parent_sha256=parent_sha,

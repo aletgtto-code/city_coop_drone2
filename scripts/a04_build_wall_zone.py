@@ -6,7 +6,7 @@
 所属步骤：A04（场景一，断墙、倾斜墙体与高大碎石路障）
 功能说明：
   在 A02 划定的场景一分区 Z1_WALL（S_AVE 南主干道 X ∈ [42, 72] m, Y ∈ [18, 30] m，
-  路线中心 Y=24.0 m，近地基准高度 z_ref=2.0 m，走廊高度上限 10.0 m）内，直接复用
+  路线中心 Y=24.0 m，近地基准高度 z_ref=2.0 m，走廊高度上限 8.0 m）内，直接复用
   A03 制作的真实 PBR 贴图与非方块 OBJ 网格资产，构建具备真实受力垮塌质感与精确
   物理碰撞边界的 Ignition Gazebo Fortress Ogre2 场景世界 world/zones/wall.sdf：
   1. 临街建筑立面（局部垮塌缺口与完整立面窗洞对照）+ 沥青路/标线/倒角路缘/人行道/行道树；
@@ -15,7 +15,7 @@
      - 顶部余隙 5.6 m（10.0 - 4.4 m），上方安全越障可行；
      - 墙后 X ∈ [51, 58] m 为可安全下降恢复段，并放置墙后橙红警示目标 M1(52.5, 24.0, 1.3)；
   3. 核心正例 W2（X=62.5 m，超走廊上限但北侧留路的高大残墙+第二道碎石路障）：
-     - 墙顶 11.2 m（> 10.0 m 走廊上限），顶部余隙 -1.2 m，上方严格不可行；
+     - 墙顶 9.2 m（> 8.0 m 走廊上限），顶部余隙 -1.2 m，上方严格不可行；
      - 占据南侧至中心线 Y ∈ [18.5, 24.8] m，北侧 Y ∈ [24.8, 30.0] m 留出 5.2 m 路内净侧隙
        （标称 ±3 m 走廊内可用侧隙 2.2 m >= 1.70 m），侧向安全绕行可行；
      - 墙后 X ∈ [65, 72] m 布置第二道低矮碎石散落区与目标标记 M2(66.2, 22.0, 1.35)；
@@ -56,6 +56,49 @@ def mesh_uri(name: str) -> str:
 
 
 # ==================== 第二部分：场景一几何参数真值表（与碰撞体严格同源） ====================
+# 相邻场景复用通过的 A02 装配与 A03 锯齿女儿墙 OBJ。
+from a02_build_site_and_routes import damaged_building_sdf
+
+
+def render_zone_buildings(ids, material, overrides=None):
+    """按总图 ID 组装临街楼，保持所有模型的 ENU 坐标。"""
+    buildings = yaml.safe_load((PROJECT_ROOT / "world/zones.yaml").read_text())["buildings"]
+    rendered = []
+    for b in buildings:
+        if b["id"] not in ids:
+            continue
+        blob = damaged_building_sdf({**b, **(overrides or {}).get(b["id"], {})}, material)
+        # 统一建筑材质 URI，并用真实锯齿 OBJ 代替残损女儿墙的矩形回折。
+        import xml.etree.ElementTree as ET
+        model = ET.fromstring(blob)
+        for node in model.findall(".//mesh/uri"):
+            node.text = mesh_uri(Path(node.text).name)
+        for name in ("broken_parapet_return", "broken_parapet_return_col"):
+            item = model.find(f".//*[@name='{name}']")
+            old_size = [float(v) for v in item.findtext("geometry/box/size").split()]
+            pose = item.findtext("pose").split()
+            pose[2] = str(float(pose[2]) - old_size[2] / 2)
+            pose[5] = "1.5707963268"
+            item.find("pose").text = " ".join(pose)
+            geom = item.find("geometry")
+            geom.clear()
+            mesh = ET.SubElement(geom, "mesh")
+            ET.SubElement(mesh, "uri").text = mesh_uri("damaged_parapet.obj")
+            ET.SubElement(mesh, "scale").text = f"{old_size[1] / 3.11} 0.58 1"
+        rendered.append(ET.tostring(model, encoding="unicode"))
+    return "\n".join(rendered)
+
+
+def rubble_link(name, x, y, length, angle, z=.08, width=.35, height=.7):
+    """衔接段沿坍落方向铺分层混凝土，碰撞与可视使用同一网格。"""
+    shape = (f'<pose>{x} {y} {z} 0 0 {angle}</pose><geometry><mesh>'
+             f'<uri>{mesh_uri("rubble_mound_base.obj")}</uri>'
+             f'<scale>{length / 6.09572} {width} {height}</scale></mesh></geometry>')
+    return (f'<model name="{name}"><static>true</static><link name="debris">'
+            f'<visual name="spall">{shape}{pbr_xml("rubble_aggregate")}</visual>'
+            f'<collision name="spall_col">{shape}</collision></link></model>')
+
+
 def build_wall_metadata() -> Dict:
     """集中定义 W1/W2 断墙、倾斜墙、碎石堆、墙后标记、预置相机与绕行对照参数。"""
     return {
@@ -67,7 +110,7 @@ def build_wall_metadata() -> Dict:
         "road_y_bounds_m": [18.0, 30.0],
         "reference_z_m": 2.0,
         "corridor_half_width_m": 3.0,
-        "corridor_z_bounds_m": [1.0, 10.0],
+        "corridor_z_bounds_m": [1.0, 8.0],
         "uav_envelope_radius_m": 0.55,
         "uav_envelope_half_height_m": 0.25,
         "static_clearance_margin_m": 0.30,
@@ -100,10 +143,10 @@ def build_wall_metadata() -> Dict:
             {
                 "id": "W2_high_wall",
                 "group": "W2_HIGH_SIDESTEP",
-                "description": "超走廊上限高残墙（顶高 11.2 m > 10 m，北侧留出 5.2 m 路内净侧隙）",
+                "description": "超走廊上限高残墙（顶高 9.2 m > 8 m，北侧留出 5.2 m 路内净侧隙）",
                 "x_min": 61.9, "x_max": 63.1,
                 "y_min": 18.5, "y_max": 24.8,
-                "z_min": 0.0, "z_max": 11.2,
+                "z_min": 0.0, "z_max": 9.2,
             },
             {
                 "id": "W2_rubble_toe",
@@ -125,7 +168,7 @@ def build_wall_metadata() -> Dict:
         # 墙后可见性校验高对比度橙红色标记（M1 在 W1 后方，M2 在 W2 后方）
         "behind_wall_markers": [
             {"id": "M1_behind_W1", "x": 52.5, "y": 24.0, "z": 1.35, "radius": 0.65, "color_rgb": [0.98, 0.18, 0.12]},
-            {"id": "M2_behind_W2", "x": 66.2, "y": 22.0, "z": 1.35, "radius": 0.60, "color_rgb": [0.98, 0.25, 0.08]},
+            {"id": "M2_behind_W2", "x": 66.2, "y": 22.0, "z": 1.35, "radius": 0.60, "color_rgb": [0.08, 0.28, 0.99]},
         ],
         # 预置标定相机（A04 用预置相机验证，A09 再用双机机载相机复查）
         "cameras": {
@@ -137,15 +180,15 @@ def build_wall_metadata() -> Dict:
             },
             "H_shifted_visible": {
                 "topic": "/a04/cam/h_shifted_visible",
-                "pos": [55.5, 27.5, 18.0],
-                "target": [52.5, 24.0, 1.35],
-                "note": "高空机 H 换位越过墙面后（Z=18.0 m 位于 15~25 m 高度带）斜下视看清 M1",
+                "pos": [59.4, 29.0, 16.0],
+                "target": [59.4, 23.0, 1.35],
+                "note": "高空机 H 换位越过墙面后（Z=16.0 m 位于 14–18 m 高度带）斜下视看清橙红 M1 与蓝色 M2",
             },
             "wall_side_profile": {
                 "topic": "/a04/cam/wall_side_profile",
-                "pos": [55.0, 1.5, 9.2],
-                "target": [55.5, 24.0, 5.2],
-                "note": "南侧纵剖观察视角（完整同框呈现 W1 中高断墙、W2 超高残墙顶高 11.2 m、倾斜墙与恢复段）",
+                "pos": [55.0, 43.0, 16.0],
+                "target": [55.5, 21.0, 4.8],
+                "note": "南侧纵剖观察视角（完整同框呈现 W1 中高断墙、W2 超高残墙顶高 9.2 m、倾斜墙与恢复段）",
             },
             "wall_overhead": {
                 "topic": "/a04/cam/wall_overhead",
@@ -218,7 +261,7 @@ def build_wall_sdf(meta: Dict) -> str:
             f'<geometry><mesh><uri>{mesh_uri("sidewalk_slab_10m.obj")}</uri></mesh></geometry>{pbr_xml("sidewalk_paver", 0.02)}</visual>'
         )
 
-    # 墙后橙红警示目标标记（无遮挡时高对比度醒目可见）
+    # 墙后橙红与蓝色警示目标标记（无遮挡时高对比度醒目可见）
     marker_xml = []
     for mk in meta["behind_wall_markers"]:
         r, g, b = mk["color_rgb"]
@@ -243,7 +286,7 @@ def build_wall_sdf(meta: Dict) -> str:
 功能说明：
   S_AVE（X ∈ [42, 72] m, Y ∈ [18, 30] m）场景一完整真实物理与视觉世界：
   - W1 (X=48 m)：可爬升越过中高残墙（顶高 4.4 m）+ 倾斜靠压墙体 + 分级碎石与弯曲钢筋；
-  - W2 (X=62.5 m)：超走廊上限高大残墙（顶高 11.2 m > 10 m）+ 北侧 5.2 m 路内合法侧绕净空通道（标称 ±3 m 走廊内 2.2 m）；
+  - W2 (X=62.5 m)：超走廊上限高大残墙（顶高 9.2 m > 8 m）+ 北侧 5.2 m 路内合法侧绕净空通道（标称 ±3 m 走廊内 2.2 m）；
   - 墙后布置安全恢复段 REC_W1 (X∈[51,58])、第二道阻挡 W2_post_debris (X=68) 与警示标记 M1/M2；
   - 全部网格缩放严格置于 <geometry><mesh><scale>...</scale><uri>...</uri></mesh></geometry>（SDF 1.8）；
   - 碰撞几何与 wall_meta.yaml 中真值边界严格同源，禁止删减碰撞体制造伪通路。
@@ -288,16 +331,12 @@ def build_wall_sdf(meta: Dict) -> str:
       {''.join(road_parts)}
     </link></model>
 
-    <!-- 北侧临街建筑立面（在 W1/W2 附近局部垮塌形成真实废墟来源） -->
-    <model name="north_facade_row"><static>true</static><link name="nfl">
-      <visual name="f1"><pose>42.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_bay.obj")}</uri></mesh></geometry>{pbr_xml("facade_concrete", 0.03)}</visual>
-      <visual name="f1w"><pose>42.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_windows.obj")}</uri></mesh></geometry>{pbr_xml("window_glass", 0.65)}</visual>
-      <visual name="f2"><pose>58.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_bay.obj")}</uri></mesh></geometry>{pbr_xml("facade_concrete", 0.03)}</visual>
-      <visual name="f2w"><pose>58.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_windows.obj")}</uri></mesh></geometry>{pbr_xml("window_glass", 0.65)}</visual>
-      <visual name="f3"><pose>71.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_bay.obj")}</uri></mesh></geometry>{pbr_xml("facade_concrete", 0.03)}</visual>
-      <visual name="f3w"><pose>71.0 32.8 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri("facade_windows.obj")}</uri></mesh></geometry>{pbr_xml("window_glass", 0.65)}</visual>
-      <collision name="nc"><pose>56.5 32.8 5.2 0 0 0</pose><geometry><box><size>42 0.8 10.4</size></box></geometry></collision>
-    </link></model>
+    <!-- 北侧 W1 与南侧 W2 按相邻楼破损方向接入裙坡。 -->
+    {render_zone_buildings(("BLDG_S1", "BLDG_S2", "BLDG_IW_S"), pbr_xml)}
+    {rubble_link("w1_north_collapse", 48, 31.5, 4.28, math.pi / 2, .18)}
+    {rubble_link("w2_south_collapse", 62.5, 16.8, 3.60, math.pi / 2, .18)}
+    {rubble_link("w1_source_spall", 53, 32.85, 10.0, 0.05, .18, .22, .45)}
+    {rubble_link("w2_source_spall", 66.35, 15.55, 7.8, -0.06, .18, .22, .45)}
 
     <!-- W1：可爬升越过中高残墙（X=48.0 m，顶高 4.4 m，含倾斜靠压墙体、外露钢筋与分级碎石堆） -->
     <model name="W1_climb_over_wall"><static>true</static><link name="w1l">
@@ -308,9 +347,9 @@ def build_wall_sdf(meta: Dict) -> str:
       <!-- 可视化严格将 <scale> 置于 <geometry><mesh> 内（SDF 1.8 规范），缩放后锯齿断墙与碰撞盒 (4.4m/4.1m) 精确吻合 -->
       <visual name="v_core"><pose>48.0 24.0 1.25 0 0 0</pose><geometry><box><size>0.92 10.95 2.50</size></box></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
       <visual name="v_s"><pose>48.0 21.5 0.08 0 0 -1.5708</pose>
-        <geometry><mesh><scale>1.16 1.75 1.24</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+        <geometry><mesh><scale>1.16 1.75 1.23352</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
       <visual name="v_n"><pose>48.0 27.0 0.08 0 0 1.5708</pose>
-        <geometry><mesh><scale>0.97 1.75 1.15</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+        <geometry><mesh><scale>0.97 1.75 1.14786</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
       <!-- 倾斜靠压断墙板（缩放 0.65x0.85x0.90 紧贴 W1 墙面受力靠压） -->
       <visual name="v_lean"><pose>46.9 25.8 1.55 0 0.55 0</pose>
         <geometry><mesh><scale>0.65 0.85 0.90</scale><uri>{mesh_uri("fractured_slab.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
@@ -325,16 +364,16 @@ def build_wall_sdf(meta: Dict) -> str:
       <visual name="b3"><pose>45.2 21.4 0.08 0 0 2.5</pose><geometry><mesh><uri>{mesh_uri("boulder_medium.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.02)}</visual>
     </link></model>
 
-    <!-- W2：超走廊上限高大残墙（X=62.5 m，顶高 11.2 m > 10 m，北侧 Y∈[24.8, 30.0] 留出 5.2 m 路内净侧隙） -->
+    <!-- W2：超走廊上限高大残墙（X=62.5 m，顶高 9.2 m > 8 m，北侧 Y∈[24.8, 30.0] 留出 5.2 m 路内净侧隙） -->
     <model name="W2_high_sidestep_wall"><static>true</static><link name="w2l">
-      <collision name="c_high"><pose>62.5 21.65 5.6 0 0 0</pose><geometry><box><size>1.2 6.3 11.2</size></box></geometry></collision>
+      <collision name="c_high"><pose>62.5 21.65 4.6 0 0 0</pose><geometry><box><size>1.2 6.3 9.2</size></box></geometry></collision>
       <collision name="c_toe"><pose>62.15 21.85 0.9 0 0 0</pose><geometry><box><size>5.3 5.3 1.8</size></box></geometry></collision>
-      <!-- 分层堆叠高大断墙立面：下部 8.4 m 实墙 + 上部精确缩放到 6.3x1.2x3.15 m 的锯齿断冠（总顶高 ~11.2 m） -->
-      <visual name="v_base"><pose>62.5 21.65 4.2 0 0 0</pose><geometry><box><size>1.18 6.28 8.4</size></box></geometry>{pbr_xml("facade_concrete", 0.04)}</visual>
-      <visual name="v_top"><pose>62.5 21.65 8.05 0 0 1.5708</pose>
-        <geometry><mesh><scale>1.21 2.08 0.90</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
-      <!-- 顶部外露弯曲锈蚀钢筋锚固于 v_top 高侧断口内部（y=20.5, z=9.95 处实体混凝土中，零悬空） -->
-      <visual name="v_rebar"><pose>62.5 20.5 9.95 0 -0.22 1.5708</pose>
+      <!-- 分层堆叠高大断墙立面：下部 6.85 m 实墙 + 上部精确缩放到 6.3x1.2x3.15 m 的锯齿断冠（总顶高 ~9.2 m） -->
+      <visual name="v_base"><pose>62.5 21.65 3.425 0 0 0</pose><geometry><box><size>1.18 6.28 6.85</size></box></geometry>{pbr_xml("facade_concrete", 0.04)}</visual>
+      <visual name="v_top"><pose>62.5 21.65 6.68 0 0 1.5708</pose>
+        <geometry><mesh><scale>1.21 2.08 0.71955</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+      <!-- 顶部外露弯曲锈蚀钢筋锚固于 v_top 高侧断口内部（y=20.5, z=8.15 处实体混凝土中，零悬空） -->
+      <visual name="v_rebar"><pose>62.5 20.5 8.15 0 -0.22 1.5708</pose>
         <geometry><mesh><scale>0.80 0.95 0.90</scale><uri>{mesh_uri("exposed_rebar_bundle.obj")}</uri></mesh></geometry>{pbr_xml("rebar_rusted", 0.72)}</visual>
       <visual name="rub_w2"><pose>61.2 21.6 0.08 0 0 1.1</pose>
         <geometry><mesh><scale>0.86 1.00 1.38</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
@@ -345,22 +384,22 @@ def build_wall_sdf(meta: Dict) -> str:
     <model name="W2_post_debris"><static>true</static><link name="pdl">
       <collision name="c_post"><pose>68.2 24.0 1.45 0 0 0</pose><geometry><box><size>2.0 5.0 2.9</size></box></geometry></collision>
       <visual name="v_post"><pose>68.2 24.0 0.08 0 0 1.5708</pose>
-        <geometry><mesh><scale>0.96 2.80 0.81</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
+        <geometry><mesh><scale>0.96 2.80 0.80522</scale><uri>{mesh_uri("fractured_wall_segment.obj")}</uri></mesh></geometry>{pbr_xml("fractured_concrete", 0.03)}</visual>
       <visual name="rub_p"><pose>68.0 24.0 0.08 0 0 0.7</pose>
         <geometry><mesh><scale>0.65 0.95 0.90</scale><uri>{mesh_uri("rubble_mound_base.obj")}</uri></mesh></geometry>{pbr_xml("rubble_aggregate", 0.02)}</visual>
     </link></model>
 
     <!-- 街边行道树与路灯增强场景真实感与尺度参照 -->
     <model name="z1_streetscape"><static>true</static><link name="ssl">
-      <visual name="t1t"><pose>40.5 31.0 0.18 0 0 0.3</pose><geometry><mesh><uri>{mesh_uri("street_tree_trunk.obj")}</uri></mesh></geometry>{pbr_xml("tree_bark", 0.02)}</visual>
-      <visual name="t1c"><pose>40.5 31.0 0.18 0 0 0.3</pose><geometry><mesh><uri>{mesh_uri("street_tree_canopy.obj")}</uri></mesh></geometry>{pbr_xml("tree_foliage", 0.02)}</visual>
-      <visual name="t2t"><pose>73.5 31.0 0.18 0 0 1.4</pose><geometry><mesh><uri>{mesh_uri("street_tree_trunk.obj")}</uri></mesh></geometry>{pbr_xml("tree_bark", 0.02)}</visual>
-      <visual name="t2c"><pose>73.5 31.0 0.18 0 0 1.4</pose><geometry><mesh><uri>{mesh_uri("street_tree_canopy.obj")}</uri></mesh></geometry>{pbr_xml("tree_foliage", 0.02)}</visual>
+      <visual name="t1t"><pose>35.5 17.0 0.18 0 0 0.3</pose><geometry><mesh><uri>{mesh_uri("street_tree_trunk.obj")}</uri></mesh></geometry>{pbr_xml("tree_bark", 0.02)}</visual>
+      <visual name="t1c"><pose>35.5 17.0 0.18 0 0 0.3</pose><geometry><mesh><uri>{mesh_uri("street_tree_canopy.obj")}</uri></mesh></geometry>{pbr_xml("tree_foliage", 0.02)}</visual>
+      <visual name="t2t"><pose>76.5 31.0 0.18 0 0 1.4</pose><geometry><mesh><uri>{mesh_uri("street_tree_trunk.obj")}</uri></mesh></geometry>{pbr_xml("tree_bark", 0.02)}</visual>
+      <visual name="t2c"><pose>76.5 31.0 0.18 0 0 1.4</pose><geometry><mesh><uri>{mesh_uri("street_tree_canopy.obj")}</uri></mesh></geometry>{pbr_xml("tree_foliage", 0.02)}</visual>
       <visual name="lm1"><pose>44.0 17.5 0.18 0 0 1.5708</pose><geometry><mesh><uri>{mesh_uri("street_lamp.obj")}</uri></mesh></geometry>{pbr_xml("curb_concrete", 0.55)}</visual>
       <visual name="lm2"><pose>65.0 17.5 0.18 0 0 1.5708</pose><geometry><mesh><uri>{mesh_uri("street_lamp.obj")}</uri></mesh></geometry>{pbr_xml("curb_concrete", 0.55)}</visual>
     </link></model>
 
-    <!-- 墙后橙红色高对比警示标记 M1 / M2 -->
+    <!-- 墙后橙红与蓝色高对比警示标记 M1 / M2 -->
     {''.join(marker_xml)}
 
     <!-- 4 台预置标定相机 -->

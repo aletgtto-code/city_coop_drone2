@@ -7,9 +7,10 @@ clip_m: [0.15, 250.0]
 # 像素索引中心从零起计；Ogre 的像素中心按 ±0.5 px 独立标定。
 distortion_model: plumb_bob
 distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
+# 方案 A 固定安装，L 平视、H 下俯 50°。
 roles:
   L: {pitch_rad: 0.0}
-  H: {pitch_rad: 0.7853981633974483}
+  H: {pitch_rad: 0.8726646259971648}
 calibration:
   squares_rows_cols: [6, 8]
   cell_m: 0.34

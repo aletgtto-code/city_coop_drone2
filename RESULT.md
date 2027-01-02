@@ -127,21 +127,15 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a10_launch_all.sh
 
 ---
 
-## A09 R01 双机机载 RGB-D、相机标定与遮挡
-
-**独立验收通过，已推送 GitHub `main` 和 `step-A09-R01`。**
+## A09-R02 固定下俯机载 RGB-D
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a09_launch_all.sh
 ```
 
-Gazebo 与 RViz2 一次打开，默认演示 Z1。窗口加载后按 `y` 回车才开始，`q` 或 `Ctrl+C` 退出。RViz2 显示两机的 RGB、深度、TF 和仿真时间，深度着色只用于显示。可追加 `--zone z2`、`--zone z3`、`--zone z4` 或 `--zone z4_far` 单独查看对应区。
+Gazebo 与预配置 RViz2 启动后暂停，输入 `y` 运行。L 前视 0°，H 固定下俯 50°，起始与采样均在 14–18 m。棋盘最大重投影误差 L 1.361 px、H 1.273 px。四区含 Z4 远端共 15 组同刻样本，加棋盘为 16 组；两种模式各通过 198 项独立射线检查，16,588,800 个深度像素及其有效掩码差 0.000 m。四种退出路径进程残留均为零。
 
-- L 前视、H 固定下俯 45°，以同一 Gazebo 物理步配对两台相机的 RGB、原始浮点深度与机体位姿。缺帧单列，机载图不含彩色裁判标记。
-- 四区用例复现断墙背后、悬空板底、移动车辆从楼角进入视野、以及 P1/P2 的相反观测要求。固定云台用于标定，实机镜头畸变和硬件同步延迟需要实物数据。
-- 四区含 Z4 远端补测共 15 组同刻证据。L/H 标定板最大重投影误差分别为 1.36 和 1.23 像素。GUI 与 EGL 各 198 项独立光线检查全部通过，198 组模式对照时间戳相同，记录到的有限首命中深度差为 0.0 m。
-- 两种模式共配对 928 组双机 RGB-D，实测未出现不完整组。四帧主机到达跨度最大约 235 ms，不能作为控制闭环或实机硬件延迟。
-- 变更包括 `config/cameras.yaml`、`rviz/a09_cameras.rviz`、`scripts/a09_*`、共用的 `scripts/a08_launch_all.sh`、`src/flight/{CMakeLists.txt,traffic_fixture.cc}` 与 [A09 方法和复测命令](docs/methods/A09.md)。
+原位更新 `config/cameras.yaml`、`scripts/a09_{world,verify_optics,verify_workflow}.py` 和 [A09 方法与复测命令](docs/methods/A09.md)。证据在 `/home/a/city_coop_drone/review/subject2_review/A09/R02`，待独立复核。
 
 ---
 

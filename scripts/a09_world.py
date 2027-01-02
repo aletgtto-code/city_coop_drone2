@@ -17,14 +17,14 @@ from a06_generate_traffic import eval_ped_cross, eval_ped_pause_turn, eval_veh_m
 CAMERAS = yaml.safe_load((ROOT / "config/cameras.yaml").read_text())
 WORLD = "subject2_a09_cameras"
 SOURCES = dict(z1="wall", z2="slab", z3="traffic", z4="sequence", z4_far="sequence")
-# 开发标定区间，不是可行轨迹证书。L 先起步/爬升，H 再在视点内移动。
+# 开发采证位姿：H 的近、远视点对应 A07 实测的 50° 两类换位机位。
 START = {
     "calibration": ((14, 24, 2, 0), (14, 29, 16, 0)),
     "z1": ((40, 24, 2.1, 0), (40, 24, 17, 0)),
-    "z2": ((24, 38.5, 1.8, math.pi/2), (24, 33, 17, math.pi/2)),
-    "z3": ((80, 39.2, 2.7, 1.55), (76, 44, 18, .67)),
-    "z4": ((98, 60, 2.4, 0), (84, 60, 18, 0)),
-    "z4_far": ((117.5, 96, 2.1, math.pi), (125, 96, 18, math.pi)),
+    "z2": ((24, 38.5, 1.8, math.pi/2), (26, 33, 17, math.pi/2)),
+    "z3": ((80, 33, 2.7, 1.55), (76, 44, 17, .67)),
+    "z4": ((98, 60, 2.4, 0), (104, 47, 17, math.pi/2)),
+    "z4_far": ((117.5, 96, 2.1, math.pi), (108, 109, 17, -math.pi/2)),
 }
 # 顶视只用于定位证据；它与机载主题分开，永不参与可见性阈值。
 OVERVIEW = {

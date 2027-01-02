@@ -342,6 +342,34 @@ def compare_modes(gui,headless):
     assert not fails,fails
 
 
+def compare_depth_frames(first, second):
+    """对严格同刻的完整深度图进行逐像素回归，同时验证 H 高度和 RGB 缺材质。"""
+    rows = []
+    for zone, times in SAMPLES.items():
+        for nominal in times:
+            left, right = (root / zone / "views" / f"{nominal:.2f}" for root in (first, second))
+            a, b = [json.loads((folder / "capture.json").read_text()) for folder in (left, right)]
+            assert a["stamp_ns"] == b["stamp_ns"], (zone, nominal, a["stamp_ns"], b["stamp_ns"])
+            assert 14 <= a["H"]["position"][2] <= 18 and 14 <= b["H"]["position"][2] <= 18
+            for role in ("L", "H"):
+                x, y = [np.load(folder / f"{role}_depth.npy") for folder in (left, right)]
+                assert x.shape == y.shape == (540, 960)
+                valid = np.isfinite(x)
+                assert np.array_equal(valid, np.isfinite(y))
+                delta = float(np.max(np.abs(x[valid] - y[valid]), initial=0))
+                for folder, meta in ((left, a), (right, b)):
+                    assert all(meta[role][key] == meta["stamp_ns"]
+                               for key in ("rgb_stamp_ns", "depth_stamp_ns", "pose_stamp_ns"))
+                    rgb = cv2.imread(str(folder / f"{role}_rgb.png"))
+                    assert rgb.shape == (540, 960, 3)
+                    blue, green, red = cv2.split(rgb)
+                    assert not np.any((blue > 200) & (green < 40) & (red > 200))
+                assert delta == 0, (zone, nominal, role, delta)
+                rows.append(dict(zone=zone, nominal_s=nominal, role=role, stamp_ns=a["stamp_ns"],
+                                 h_z_m=a["H"]["position"][2], max_delta_m=delta, pixels=x.size))
+    return rows
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root",type=Path)
@@ -380,6 +408,7 @@ def main():
         assert not mismatches
     if args.compare is not None:
         compare_modes(args.root,args.compare)
+        write_csv(args.root.parent/"depth_pixel_regression.csv", compare_depth_frames(args.root, args.compare))
 
 
 if __name__=="__main__":

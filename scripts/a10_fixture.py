@@ -31,10 +31,14 @@ SITES={
     "gap_west": ("z2","slab_structures","s2_pw",(1,0,0),3.,0.),
     "gap_east": ("z2","slab_structures","s2_pe",(-1,0,0),3.,0.),
     "ground": ("z1","z1_roadway","rd_40",(0,0,1),1.5,0.),
-    "corner": ("z3","corner_occluder_bldg","bv",(-1,0,0),3.,0.),
+    "corner": ("z3","corner_occluder_bldg","retained_core",(0,-1,0),3.,0.),
     "moving_body": ("z3","traffic_vehicle","body",(0,1,0),3.,4.9),
     "moving_wheel": ("z3","traffic_vehicle","wheels",(0,1,0),3.,4.9),
     "sequence_crest": ("z4","z4_ruins_sequence","v_s_R2_ruin",(0,0,1),1.5,0.),
+    # 使用本轮实际破损网格与新高度的封顶件，额外验证交接面的接触。
+    "w2_crest": ("z1","W2_high_sidestep_wall","v_top",(0,0,1),1.5,0.),
+    "slab_cap": ("z2","slab_structures","s1_up",(0,0,1),1.5,0.),
+    "damaged_roof": ("z4","BLDG_IE_N","tilted_roof_break",(0,0,1),1.5,0.),
     "two_aircraft": (None,None,None,(-1,0,0),3.,5.),
 }
 KINDS=("safe","close","touch")
@@ -112,8 +116,6 @@ def build(directory, selected, dt=.01, fast=False):
                 front=points[points[:,0]>0]
                 values=front@normal
                 local_tip=np.unique(front[np.isclose(values,values.max(),atol=1e-7,rtol=0)],axis=0).mean(axis=0)
-            if site=="corner":
-                local_tip=local_tip+np.array((0.,-6.8,0.))
             margin=RANGES["traffic_margin_m"] if target_speed else RANGES["static_margin_m"]
             target_extra=0.
             inward=rot_visual.apply(point_support(geometry,rot_visual.inv().apply(-normal)))
@@ -129,7 +131,7 @@ def build(directory, selected, dt=.01, fast=False):
         for column,kind in enumerate(KINDS):
             name=f"{site}_{kind}"
             # 单场景 GUI 展示三类夹具。批量时夹具之间留足距离以隔离碰撞对。
-            tile=np.array((0.,(column-1)*12.,4.)) if selected!="all" else np.array((index*62.,(column-1)*32.,4.))
+            tile=np.array((0.,(column-1)*(56. if site=="corner" else 12.),4.)) if selected!="all" else np.array((index*84.,(column-1)*72.,4.))
             tail=margin+max(0.,overhang)+.16 if kind=="safe" else (.10 if kind=="close" else -.24)
             gap=tail+(speed+target_speed)*T
             actor=f"target_{name}"

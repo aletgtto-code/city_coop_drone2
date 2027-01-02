@@ -122,6 +122,8 @@ def collision_manifest(destination):
                 continue
             identifier=model.get("name")
             old=list(shapes(model))
+            # 原资产包络只需求一次；每个视觉件仍独立比对新碰撞面。
+            old_support=np.array([ax@support(old,ax) for ax in axes]) if old else None
             counterpart=aligned.find(f"model[@name='{identifier}']")
             for link in model.findall("link"):
                 new_link=counterpart.find(f"link[@name='{link.get('name')}']")
@@ -137,8 +139,10 @@ def collision_manifest(destination):
                             p,q=pose(node)
                             spec=[(node.find("geometry")[0],position+rot.apply(p),rot*q)]
                             points.append(np.array([axis@support(spec,axis) for axis in axes]))
-                        old_difference=max(abs(np.array([ax@support(old,ax) for ax in axes])-points[0])) if old else ""
+                        old_difference=max(abs(old_support-points[0])) if old_support is not None else ""
                         difference=float(np.max(abs(points[0]-points[1])))
+                        if difference > .05:
+                            raise ValueError((zone, identifier, name, difference))
                     else:
                         old_difference=difference=""
                     records.append(dict(zone=zone,asset_id=identifier,visual_id=name,

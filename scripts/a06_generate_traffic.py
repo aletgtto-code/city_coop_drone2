@@ -17,9 +17,9 @@
 输出产物：
   - world/events/traffic.yaml（事件配置、关键时刻表、种子与安全通过窗口）
   - world/zones/traffic.sdf（Ignition Gazebo Fortress Ogre2 实景世界）
-  - /home/a/city_coop_drone/review/subject2_review/A06/R01/traffic_tracks.csv
-  - /home/a/city_coop_drone/review/subject2_review/A06/R01/entry_timeline.mp4
-  - /home/a/city_coop_drone/review/subject2_review/A06/R01/verify_a06.log
+  - /home/a/city_coop_drone/review/subject2_review/A06/R02/traffic_tracks.csv
+  - /home/a/city_coop_drone/review/subject2_review/A06/R02/entry_timeline.mp4
+  - /home/a/city_coop_drone/review/subject2_review/A06/R02/verify_a06.log
 ================================================================================
 """
 
@@ -35,6 +35,8 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+import tempfile
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -49,7 +51,7 @@ TEX_DIR = PROJECT_ROOT / "world" / "assets" / "textures"
 MESH_DIR = PROJECT_ROOT / "world" / "assets" / "meshes"
 EVENTS_DIR = PROJECT_ROOT / "world" / "events"
 ZONE_DIR = PROJECT_ROOT / "world" / "zones"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A06/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A06/R02")
 TZ_BJT = timezone(timedelta(hours=8))
 
 # 场景三几何常量（与 A02 world/zones.yaml 严格一致）
@@ -62,8 +64,13 @@ FORBIDDEN = [r"subject1", r"s01_empty_cam", r"s03_urban_block", r"s04_dual_uav",
 
 # 路口主干道观察区边界（X in [74, 86], Y in [52, 68]）：t < T_FORK 时侵入车辆严格隐藏于遮挡楼后 X >= 90 m
 OBS_ZONE = {"x_min": 74.0, "x_max": 86.0, "y_min": 52.0, "y_max": 68.0}
-# 街角遮挡建筑（与 A02 BLDG_IE_S 东侧转角一致，确保 X > 89 m, Y < 54 m 不可透视）
-CORNER_BUILDING = {"id": "corner_occluder", "x_min": 89.0, "x_max": 106.0, "y_min": 38.0, "y_max": 53.5, "z_min": 0.0, "z_max": 24.0}
+# 使用总图全部 14 栋楼核查轨迹；街角楼保持原地块并面向道路。
+from a04_build_wall_zone import render_zone_buildings
+from a04_verify_wall import verify_launcher, stage_processes
+
+BUILDINGS = yaml.safe_load((PROJECT_ROOT / "world/zones.yaml").read_text())["buildings"]
+CORNER_BUILDING = next(b for b in BUILDINGS if b["id"] == "BLDG_IE_S")
+WORLD_NAME = "subject2_a06_traffic"
 
 
 def pbr_xml(pack: str, metal: float = 0.04) -> str:
@@ -227,13 +234,13 @@ def generate_tracks() -> Tuple[List[Dict], Dict]:
             if first_entry_t is not None and not in_obs and exit_obs_t is None and float(t) > first_entry_t:
                 exit_obs_t = float(t)
 
-            # 检测与遮挡建筑是否穿墙（零容忍）
-            hits_bldg = (
-                CORNER_BUILDING["x_min"] <= x <= CORNER_BUILDING["x_max"]
-                and CORNER_BUILDING["y_min"] <= y <= CORNER_BUILDING["y_max"]
-            )
-            if hits_bldg:
-                raise RuntimeError(f"Agent {aid} hit corner building at t={t}: ({x},{y})")
+            # 检查全部实体楼座。车身使用航向投影后的保守水平外包络。
+            rx = abs(math.cos(yaw)) * 2.29 + abs(math.sin(yaw)) * .94 if atype == "vehicle" else .26
+            ry = abs(math.sin(yaw)) * 2.29 + abs(math.cos(yaw)) * .94 if atype == "vehicle" else .26
+            for building in BUILDINGS:
+                if (building["x_min"] - rx <= x <= building["x_max"] + rx
+                        and building["y_min"] - ry <= y <= building["y_max"] + ry):
+                    raise RuntimeError(f"{aid} 与 {building['id']} 相交：t={t}，位置=({x},{y})")
 
             phase = "hidden_before_fork" if t < T_FORK else ("active_conflict" if in_obs else "cleared_safe_window")
             rows.append({
@@ -305,8 +312,8 @@ def render_frame_pair(t: float, scenario: str, w: int = 640, h: int = 480) -> np
         cv2.rectangle(img, xy2uv(xk - 0.35, 51.2), xy2uv(xk + 0.35, 48.8), (225, 225, 220), -1)
     # 路口观测视场框（虚线近似）
     cv2.rectangle(img, xy2uv(74, 68), xy2uv(86, 52), (255, 190, 0), 2)
-    # 街角遮挡建筑（高楼 BLDG_IE_S）
-    cv2.rectangle(img, xy2uv(89, 53.5), xy2uv(102, 42), (110, 118, 128), -1)
+    # 街角轻损建筑 BLDG_IE_S 的真实平面边线。
+    cv2.rectangle(img, xy2uv(CORNER_BUILDING["x_min"], CORNER_BUILDING["y_max"]), xy2uv(102, 42), (110, 118, 128), -1)
     cv2.putText(img, "CORNER BLDG", xy2uv(90.0, 48.5), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (240, 240, 240), 1)
     # 仅绘制【进入可见视场范围】的目标（遮挡建筑后方 X > 89 m 不渲染在观测画面中）
     if scenario == "INVADE":
@@ -341,11 +348,70 @@ def render_frame_pair(t: float, scenario: str, w: int = 640, h: int = 480) -> np
     return img
 
 
+def record_camera(out_file):
+    """通过 ROS 图像话题保存 Ogre2 真帧和消息仿真时标。"""
+    import rclpy
+    from rclpy.node import Node
+    from rclpy.qos import QoSProfile, ReliabilityPolicy
+    from sensor_msgs.msg import Image
+
+    rclpy.init()
+    node = Node("a06_ogre_record")
+    images = {}
+    def receive(msg):
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        index = round(stamp * 10)
+        if not 0 <= index <= 201 or index in images:
+            return
+        pixels = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3)
+        rgb = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR) if msg.encoding == "rgb8" else pixels
+        images[index] = cv2.resize(rgb, (640, 360), interpolation=cv2.INTER_AREA)
+    subscription = node.create_subscription(
+        Image, "/a06/cam/intersection", receive, QoSProfile(depth=15, reliability=ReliabilityPolicy.BEST_EFFORT))
+    deadline = time.monotonic() + 70
+    while time.monotonic() < deadline and max(images, default=0) < 200:
+        rclpy.spin_once(node, timeout_sec=.25)
+    assert images and max(images) >= 199, "Ogre2 成像未覆盖到事件结束"
+    keys = sorted(images)
+    np.savez(out_file, ticks=keys, images=np.stack([images[k] for k in keys]))
+    node.destroy_subscription(subscription)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+def live_recording():
+    """沿原连续轨迹跑 Gazebo，保留采集期内实际收到的图像。"""
+    with tempfile.TemporaryDirectory(prefix="subject2_a06_") as tmp:
+        destination = Path(tmp) / "frames.npz"
+        entry = PROJECT_ROOT / "scripts/a06_launch_all.sh"
+        with (Path(tmp) / "launch.log").open("w+") as launch_log:
+            launcher = subprocess.Popen(["bash", str(entry), "--headless"], stdin=subprocess.PIPE,
+                                        text=True, stdout=launch_log, stderr=subprocess.STDOUT)
+            try:
+                cmd = 'source /opt/ros/humble/setup.bash && exec python3 "$1" --record-camera "$2"'
+                recorder = subprocess.Popen(["bash", "-c", cmd, "a06", __file__, str(destination)])
+                # 等待 ROS 订阅注册与 Gazebo 场景冷启动，再允许时钟推进。
+                time.sleep(3.0)
+                launcher.stdin.write("y\n")
+                launcher.stdin.flush()
+                if recorder.wait(timeout=80) != 0:
+                    launch_log.seek(0)
+                    raise RuntimeError(launch_log.read())
+            finally:
+                if launcher.poll() is None:
+                    launcher.stdin.write("q\n")
+                    launcher.stdin.flush()
+                    launcher.wait(timeout=12)
+            with np.load(destination) as data:
+                return data["ticks"], data["images"]
+
+
 def build_entry_timeline_video(out_mp4: Path) -> Dict:
     """合成左(INVADE)/右(CTRL_EMPTY)并排对比视频，并定量比较分叉前后像素差异。"""
+    ticks, images = live_recording()
     fps = 10
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(str(out_mp4), fourcc, fps, (1280, 480))
+    writer = cv2.VideoWriter(str(out_mp4), fourcc, fps, (1280, 840))
     pre_fork_max_diff = 0.0
     post_fork_max_diff = 0.0
 
@@ -359,13 +425,26 @@ def build_entry_timeline_video(out_mp4: Path) -> Dict:
             pre_fork_max_diff = max(pre_fork_max_diff, diff)
         else:
             post_fork_max_diff = max(post_fork_max_diff, diff)
-        combo = np.hstack([fl, fr])
-        writer.write(combo)
+        # 下方保留原有确定性双屏对照，上方归档同刻真实 Ogre2 帧。
+        j = int(np.argmin(abs(ticks - round(t * 10))))
+        frame = images[j]
+        banner = np.full_like(frame, 26)
+        cv2.putText(banner, "Ogre2 live view  |  H = 16 m", (25, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX, .75, (235, 235, 235), 2)
+        cv2.putText(banner, f"Sim time {ticks[j] / 10:.1f} s", (25, 105),
+                    cv2.FONT_HERSHEY_SIMPLEX, .65, (235, 235, 235), 2)
+        writer.write(np.vstack((np.hstack((frame, banner)), np.hstack((fl, fr)))))
+        if round(t * 10) == 105:
+            cv2.imwrite(str(out_mp4.parent / "intersection_ogre2.png"), frame)
     writer.release()
     return {
         "video_path": str(out_mp4),
         "bytes": out_mp4.stat().st_size,
         "frames": len(ts),
+        "ogre2_native_frames": len(ticks),
+        "ogre2_max_alignment_error_s": float(max(np.min(abs(ticks - n)) for n in range(len(ts))) / 10),
+        "ogre2_preview_missing_material_px": int(np.sum(
+            (images[:, :, :, 0] > 200) & (images[:, :, :, 1] < 40) & (images[:, :, :, 2] > 200))),
         "pre_fork_max_mean_abs_diff": round(pre_fork_max_diff, 6),
         "post_fork_max_mean_abs_diff": round(post_fork_max_diff, 4),
     }
@@ -376,20 +455,29 @@ def build_traffic_sdf() -> str:
     """生成 Ignition Gazebo Fortress Ogre2 场景三动态人车实景世界。"""
     road_parts = []
     for cy in (42.0, 52.0, 62.0, 72.0):
+        # 支路口 Y=55–65 m 连续铺成车道，东西向驶入不跨人行道高坎。
+        east_y, east_scale = {52.0: (51.0, .8), 62.0: (66.0, .2)}.get(cy, (cy, 1))
         road_parts.append(
             f'<visual name="rd_{int(cy)}"><pose>80.0 {cy:.1f} 0 0 0 0</pose>'
             f'<geometry><mesh><uri>{mesh_uri("asphalt_road_tile.obj")}</uri></mesh></geometry>{pbr_xml("asphalt", 0.04)}</visual>'
             f'<visual name="dy_{int(cy)}"><pose>80.0 {cy:.1f} 0.081 0 0 0</pose>'
             f'<geometry><mesh><uri>{mesh_uri("marking_double_yellow.obj")}</uri></mesh></geometry>{pbr_xml("marking_yellow", 0.02)}</visual>'
-            f'<visual name="ce_{int(cy)}"><pose>86.125 {cy:.1f} 0 0 0 0</pose>'
-            f'<geometry><mesh><uri>{mesh_uri("curb_stone_10m.obj")}</uri></mesh></geometry>{pbr_xml("curb_concrete", 0.02)}</visual>'
-            f'<visual name="se_{int(cy)}"><pose>86.125 {cy:.1f} 0 0 0 0</pose>'
-            f'<geometry><mesh><uri>{mesh_uri("sidewalk_slab_10m.obj")}</uri></mesh></geometry>{pbr_xml("sidewalk_paver", 0.02)}</visual>'
+            f'<visual name="ce_{int(cy)}"><pose>86.125 {east_y:.1f} 0 0 0 0</pose>'
+            f'<geometry><mesh><scale>1 {east_scale} 1</scale><uri>{mesh_uri("curb_stone_10m.obj")}</uri></mesh></geometry>{pbr_xml("curb_concrete", 0.02)}</visual>'
+            f'<visual name="se_{int(cy)}"><pose>86.125 {east_y:.1f} 0 0 0 0</pose>'
+            f'<geometry><mesh><scale>1 {east_scale} 1</scale><uri>{mesh_uri("sidewalk_slab_10m.obj")}</uri></mesh></geometry>{pbr_xml("sidewalk_paver", 0.02)}</visual>'
             f'<visual name="cw_{int(cy)}"><pose>73.875 {cy:.1f} 0 0 0 3.14159</pose>'
             f'<geometry><mesh><uri>{mesh_uri("curb_stone_10m.obj")}</uri></mesh></geometry>{pbr_xml("curb_concrete", 0.02)}</visual>'
             f'<visual name="sw_{int(cy)}"><pose>73.875 {cy:.1f} 0 0 0 3.14159</pose>'
             f'<geometry><mesh><uri>{mesh_uri("sidewalk_slab_10m.obj")}</uri></mesh></geometry>{pbr_xml("sidewalk_paver", 0.02)}</visual>'
         )
+
+    # Z3 只换楼体外观，保留建筑足迹和行人/车辆通行范围。
+    ids = {b["id"] for b in BUILDINGS}
+    overrides = {b["id"]: {"height": max(8.0, b["height"]), "damage_grade": "轻损"} for b in BUILDINGS}
+    overrides["BLDG_IE_S"]["id"] = "corner_occluder_bldg"
+    overrides["BLDG_IE_N"]["damage_grade"] = "中损"
+    facades = render_zone_buildings(ids, pbr_xml, overrides)
 
     return f"""<?xml version="1.0" ?>
 <!--
@@ -406,7 +494,7 @@ def build_traffic_sdf() -> str:
 <sdf version="1.8">
   <world name="subject2_a06_traffic">
     <physics name="default_physics" type="dart">
-      <max_step_size>0.01</max_step_size><real_time_factor>1.0</real_time_factor><real_time_update_rate>100</real_time_update_rate>
+      <max_step_size>0.01</max_step_size><real_time_factor>0.5</real_time_factor><real_time_update_rate>50</real_time_update_rate>
     </physics>
     <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
     <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
@@ -431,16 +519,15 @@ def build_traffic_sdf() -> str:
     <model name="z3_roads"><static>true</static><link name="rl">
       <collision name="rc"><pose>80 57 0.04 0 0 0</pose><geometry><box><size>12 42 0.08</size></box></geometry></collision>
       {''.join(road_parts)}
-      <!-- 东侧接入支路 B_ALLEY -->
+      <!-- 东侧接入支路 B_ALLEY 与主路同一接触高度。 -->
+      <collision name="branch_c"><pose>96 60 .04 0 0 0</pose><geometry><box><size>20 10 .08</size></box></geometry></collision>
+      <visual name="br_2"><pose>101.0 60.0 0 0 0 1.5708</pose><geometry><mesh><scale>0.83 1.0 1.0</scale><uri>{mesh_uri("asphalt_road_tile.obj")}</uri></mesh></geometry>{pbr_xml("asphalt", 0.04)}</visual>
       <visual name="br_1"><pose>91.0 60.0 0 0 0 1.5708</pose><geometry><mesh><scale>0.83 1.0 1.0</scale><uri>{mesh_uri("asphalt_road_tile.obj")}</uri></mesh></geometry>{pbr_xml("asphalt", 0.04)}</visual>
       <visual name="cw_50"><pose>80.0 50.0 0.082 0 0 0</pose><geometry><mesh><scale>1.45 0.65 1.0</scale><uri>{mesh_uri("marking_crosswalk.obj")}</uri></mesh></geometry>{pbr_xml("marking_white", 0.02)}</visual>
     </link></model>
 
-    <!-- 街角遮挡建筑（确保 X>89 m 驶出前处于盲区） -->
-    <model name="corner_occluder_bldg"><static>true</static><link name="bl">
-      <collision name="bc"><pose>97.5 45.75 12.0 0 0 0</pose><geometry><box><size>17 15.5 24.0</size></box></geometry></collision>
-      <visual name="bv"><pose>97.5 45.75 12.0 0 0 0</pose><geometry><box><size>17 15.5 24.0</size></box></geometry>{pbr_xml("facade_concrete", 0.03)}</visual>
-    </link></model>
+    <!-- 全街区使用同一建筑底图，Z3 临街建筑降低灾损程度以保留通行。 -->
+    {facades}
 
     <!-- 动态救援轿车（初态隐藏于支路遮挡后 (94.0, 60.0, 0.08)） -->
     <model name="traffic_vehicle"><static>true</static><pose>94.0 60.0 0.08 0 0 3.14159</pose><link name="vl">
@@ -452,7 +539,7 @@ def build_traffic_sdf() -> str:
     </link></model>
 
     <!-- 动态行人 1：横穿斑马线（脚点精确接地 z=0.18） -->
-    <model name="ped_cross"><static>true</static><pose>72.0 50.0 0.18 0 0 0</pose><link name="pl">
+    <model name="ped_cross"><static>true</static><pose>72.5 50.0 0.18 0 0 0</pose><link name="pl">
       <visual name="legs"><pose>0 0 0.42 0 0 0</pose><geometry><cylinder><radius>0.18</radius><length>0.84</length></cylinder></geometry><material><ambient>0.16 0.24 0.42 1</ambient><diffuse>0.20 0.30 0.55 1</diffuse></material></visual>
       <visual name="torso"><pose>0 0 1.12 0 0 0</pose><geometry><box><size>0.28 0.44 0.56</size></box></geometry><material><ambient>0.88 0.42 0.08 1</ambient><diffuse>0.96 0.48 0.10 1</diffuse></material></visual>
       <visual name="head"><pose>0 0 1.56 0 0 0</pose><geometry><sphere><radius>0.14</radius></sphere></geometry><material><ambient>0.85 0.70 0.56 1</ambient><diffuse>0.90 0.75 0.60 1</diffuse></material></visual>
@@ -468,8 +555,8 @@ def build_traffic_sdf() -> str:
     </link></model>
 
     <!-- 俯斜监控相机（供 RViz2 实时观看交叉口动态人车） -->
-    <model name="cam_intersection"><static>true</static><pose>66.0 42.0 18.0 0 0.62 0.88</pose><link name="cl">
-      <sensor name="cam_int_s" type="camera"><always_on>1</always_on><update_rate>10</update_rate>
+    <model name="cam_intersection"><static>true</static><pose>80.0 47.0 16.0 0 0.83 1.570796</pose><link name="cl">
+      <sensor name="cam_int_s" type="camera"><always_on>1</always_on><update_rate>20</update_rate>
         <topic>/a06/cam/intersection</topic>
         <camera><horizontal_fov>1.18</horizontal_fov><image><width>960</width><height>540</height><format>R8G8B8</format></image><clip><near>0.15</near><far>200</far></clip></camera>
       </sensor>
@@ -477,6 +564,39 @@ def build_traffic_sdf() -> str:
   </world>
 </sdf>
 """
+
+
+def verify_scene_clearance(rows):
+    """复核实际 SDF 的全部楼体碰撞、道路侵入与运动包络交集。"""
+    from a02_verify_layout import building_geometry
+    ids = [{"id": "corner_occluder_bldg" if b["id"] == "BLDG_IE_S" else b["id"]} for b in BUILDINGS]
+    config = yaml.safe_load((PROJECT_ROOT / "world/zones.yaml").read_text())
+    models = building_geometry({"buildings": ids}, ZONE_DIR / "traffic.sdf")
+    solids = [box for parts in models.values() for name, box in parts.items() if name.endswith("_col")]
+    low = np.array([b[0] for b in solids])
+    high = np.array([b[1] for b in solids])
+    road_hits = 0
+    for road in config["roads"].values():
+        lo = np.array([road["x_min"], road["y_min"]])
+        hi = np.array([road["x_max"], road["y_max"]])
+        intersections = np.minimum(high[:, :2], hi) - np.maximum(low[:, :2], lo)
+        road_hits += int(np.sum(np.all(intersections > 1e-5, axis=1)))
+    hits = 0
+    for row in rows:
+        if row["agent_type"] == "control":
+            continue
+        y = row["yaw_rad"]
+        c, s = abs(math.cos(y)), abs(math.sin(y))
+        rx, ry, height = (2.29*c + .94*s, 2.29*s + .94*c, 1.6) if row["agent_type"] == "vehicle" else (.26, .26, 1.7)
+        pos = np.array([row["x_m"], row["y_m"], row["z_contact_m"]])
+        overlap = np.minimum(pos + [rx, ry, height], high) - np.maximum(pos - [rx, ry, 0], low)
+        hits += int(np.any(np.all(overlap > 1e-6, axis=1)))
+    tops = [max(hi[2] for _, hi in parts.values()) for parts in models.values()]
+    return {"buildings": len(models), "building_top_min_m": float(min(tops)),
+            "building_top_max_m": float(max(tops)), "road_intrusion_hits": road_hits,
+            "agent_building_collision_samples": hits,
+            "passed": bool(len(models) == 14 and 8 - 1e-6 <= min(tops) <= max(tops) <= 12 + 1e-6
+                           and road_hits == 0 and hits == 0)}
 
 
 def main() -> int:
@@ -535,12 +655,17 @@ def main() -> int:
     # 核查 t >= 15.2 s 安全通过窗口内主路口彻底清空
     post_wait_hits = sum(1 for r in rows1 if r["scenario"] == "INVADE" and r["t_s"] >= 15.2 and r["in_intersection_obs"] == 1)
 
-    overall = bool(repro_ok and sdf_ok and scale_ok and no_pre_fork_leak and smooth_ok and diff_ok and post_wait_hits == 0)
+    runtime = verify_launcher([], "a06", WORLD_NAME, run_settle=3.0)
+    geometry = verify_scene_clearance(rows1)
+    overall = bool(geometry["passed"] and runtime["passed"] and vid_res["ogre2_preview_missing_material_px"] == 0 and vid_res["ogre2_max_alignment_error_s"] <= .3 and repro_ok and sdf_ok and scale_ok and no_pre_fork_leak and smooth_ok and diff_ok and post_wait_hits == 0)
     summary = {
         "timestamp_bjt": now_bjt, "sdf_valid": sdf_ok,
         "sdf_scale": {"bad_visual_scale": bad_vs, "mesh_scales": ms, "ign_p_scales": ign_p, "passed": scale_ok},
         "reproducible_same_seed": repro_ok, "sha256": h1,
         "track_stats": stats1,
+        "building_count_checked": len(BUILDINGS),
+        "actual_geometry": geometry,
+        "launcher": runtime,
         "no_obs_before_fork": no_pre_fork_leak,
         "smooth_no_teleport": smooth_ok,
         "video": vid_res,
@@ -548,11 +673,14 @@ def main() -> int:
         "post_wait_intersection_occupied_rows": post_wait_hits,
         "overall_pass": overall,
     }
-    log_txt = f"Subject2 A06 R01 场景三（移动人员与车辆）验收日志 | 时间: {now_bjt}\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
+    log_txt = f"Subject2 A06 R02 场景三（移动人员与车辆）验收日志 | 时间: {now_bjt}\n" + json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
     (REVIEW_DIR / "verify_a06.log").write_text(log_txt, encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0 if overall else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if len(sys.argv) == 3 and sys.argv[1] == "--record-camera":
+        record_camera(sys.argv[2])
+    else:
+        sys.exit(main())

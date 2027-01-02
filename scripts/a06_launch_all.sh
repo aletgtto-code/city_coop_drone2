@@ -22,36 +22,54 @@ done
 set +u; source /opt/ros/humble/setup.bash; set -u
 export IGN_GAZEBO_RESOURCE_PATH="${PROJECT_ROOT}/world:${PROJECT_ROOT}/world/assets:${IGN_GAZEBO_RESOURCE_PATH:-}"
 PIDS=()
-collect_descendants() { local p="$1" c; for c in $(pgrep -P "${p}" 2>/dev/null || true); do collect_descendants "${c}"; echo "${c}"; done; }
-signal_tree() { local s="$1" r="$2" d; for d in $(collect_descendants "${r}"); do kill "-${s}" "${d}" 2>/dev/null || true; done; kill "-${s}" "${r}" 2>/dev/null || true; }
+
+# 每个持久进程都独立成组。Gazebo 的 server 与 GUI 分开启动，
+# 以便直接回收两者，避免 Fortress 双进程包装器先退出而留下孤儿。
 cleanup() {
-  local ec=$?; trap - EXIT INT TERM
-  echo ""; echo "[A06] 正在递归关闭全部仿真、驱动与可视化进程树..."
-  for pid in "${PIDS[@]:-}"; do [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null && signal_tree TERM "${pid}"; done
-  for _ in $(seq 1 25); do
-    local alive=0
-    for pid in "${PIDS[@]:-}"; do [[ -n "${pid}" ]] && (kill -0 "${pid}" 2>/dev/null || [[ -n "$(collect_descendants "${pid}")" ]]) && { alive=1; break; }; done
-    [[ "${alive}" -eq 0 ]] && break; sleep 0.1
+  local exit_code=$?
+  trap - EXIT INT TERM
+  local pid
+  for pid in "${PIDS[@]}"; do
+    kill -TERM -- "-${pid}" 2>/dev/null || true
   done
-  for pid in "${PIDS[@]:-}"; do [[ -n "${pid}" ]] && signal_tree KILL "${pid}"; done
-  wait 2>/dev/null || true; echo "[A06] 进程树清理完成。"; exit "${ec}"
+  for _ in $(seq 1 35); do
+    local any_alive=0
+    for pid in "${PIDS[@]}"; do
+      if kill -0 -- "-${pid}" 2>/dev/null; then
+        any_alive=1
+        break
+      fi
+    done
+    [[ "${any_alive}" -eq 0 ]] && break
+    sleep .1
+  done
+  for pid in "${PIDS[@]}"; do
+    kill -KILL -- "-${pid}" 2>/dev/null || true
+    wait "${pid}" 2>/dev/null || true
+  done
+  echo "[A06] 仿真、桥接与可视化进程组已回收。"
+  exit "${exit_code}"
 }
 trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
-if [[ "${HEADLESS}" -eq 1 ]]; then ign gazebo -s -v 2 "${WORLD_FILE}" >/tmp/subject2_a06_gz.log 2>&1 &
-else ign gazebo -v 2 "${WORLD_FILE}" >/tmp/subject2_a06_gz.log 2>&1 & fi
-GZ_PID=$!; PIDS+=("${GZ_PID}")
+setsid ign gazebo -s -v 2 "${WORLD_FILE}" >/tmp/subject2_a06_gz.log 2>&1 &
+GZ_PID=$!
+PIDS+=("${GZ_PID}")
+
 READY=0
 for _ in $(seq 1 50); do
   ign service -l 2>/dev/null | grep -q "/world/${WORLD_NAME}/control" && { READY=1; break; }
   kill -0 "${GZ_PID}" 2>/dev/null || exit 1; sleep 0.3
 done
 [[ "${READY}" -eq 1 ]] || exit 1
-"${BRIDGE_BIN}" "/world/${WORLD_NAME}/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" "/a06/cam/intersection@sensor_msgs/msg/Image[ignition.msgs.Image" --ros-args -r "/world/${WORLD_NAME}/clock:=/clock" >/tmp/subject2_a06_bridge.log 2>&1 &
+setsid "${BRIDGE_BIN}" "/world/${WORLD_NAME}/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" "/a06/cam/intersection@sensor_msgs/msg/Image[ignition.msgs.Image" --ros-args -r "/world/${WORLD_NAME}/clock:=/clock" >/tmp/subject2_a06_bridge.log 2>&1 &
 PIDS+=("$!")
-python3 "${PROJECT_ROOT}/scripts/a06_traffic_driver.py" >/tmp/subject2_a06_drv.log 2>&1 &
+setsid python3 "${PROJECT_ROOT}/scripts/a06_traffic_driver.py" >/tmp/subject2_a06_drv.log 2>&1 &
 PIDS+=("$!")
 if [[ "${HEADLESS}" -eq 0 ]]; then
-  rviz2 -d "${RVIZ_CONFIG}" --ros-args -p use_sim_time:=true >/tmp/subject2_a06_rviz.log 2>&1 &
+  # 等待服务就绪后挂接独立 Gazebo 界面，避免子进程孤立。
+  setsid ign gazebo -g -v 2 "${WORLD_FILE}" >/tmp/subject2_a06_gui.log 2>&1 &
+  PIDS+=("$!")
+  setsid rviz2 -d "${RVIZ_CONFIG}" --ros-args -p use_sim_time:=true >/tmp/subject2_a06_rviz.log 2>&1 &
   PIDS+=("$!"); sleep 1.5
 fi
 if [[ "${AUTO_START}" -eq 0 ]]; then
@@ -67,4 +85,12 @@ fi
 ign service -s "/world/${WORLD_NAME}/control" --reqtype ignition.msgs.WorldControl --reptype ignition.msgs.Boolean --timeout 5000 --req 'pause: false' >/dev/null
 echo "[A06] 场景三动态人车仿真已启动！按 Ctrl+C 退出并回收全部进程。"
 if [[ "${DURATION}" -gt 0 ]]; then sleep "${DURATION}"; exit 0; fi
+# 运行中也读取 q，终端关闭后继续等待服务进程退出。
+while kill -0 "${GZ_PID}" 2>/dev/null; do
+  if IFS= read -r -t .25 USER_INPUT; then
+    case "${USER_INPUT}" in q|Q) exit 0 ;; esac
+  elif [[ $? -eq 1 ]]; then
+    break
+  fi
+done
 wait "${GZ_PID}"

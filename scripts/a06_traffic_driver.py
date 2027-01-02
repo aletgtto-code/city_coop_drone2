@@ -65,7 +65,7 @@ class A06TrafficDriver(Node):
         zt = RosTime(sec=0, nanosec=0)
         hud = Marker(); hud.header.frame_id = "world"; hud.header.stamp = zt
         hud.ns = "hud"; hud.id = 1; hud.type = Marker.TEXT_VIEW_FACING; hud.action = Marker.ADD
-        hud.pose.position.x = 82.0; hud.pose.position.y = 58.0; hud.pose.position.z = 26.0
+        hud.pose.position.x = 82.0; hud.pose.position.y = 58.0; hud.pose.position.z = 16.0
         hud.pose.orientation.w = 1.0; hud.scale.z = 2.0
         if self._sim_t <= 0.01:
             hud.text = "A06 Traffic Zone [PAUSED] | Waiting for terminal 'y'"

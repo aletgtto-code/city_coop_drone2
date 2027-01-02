@@ -52,6 +52,18 @@ cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a05_launch_all.sh
 
 ---
 
+## A06-R02 traffic 场景
+
+四组 804 行，种子 20270106，6 s 分叉，15.2–20 s 为清空段。 事件轨迹复用冻结的平滑函数，并以总图的 14 栋楼复核。场景使用新伤损楼与 16 m 预置观察点；入口视频验证分叉前后。
+
+```bash
+cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh
+```
+
+运行入口同时打开 Gazebo 和预配置 RViz2，暂停待 `y`，证据在 A06/R02。更新原世界、生成与核验脚本，以及[方法说明](docs/methods/A06.md)。
+
+---
+
 ## A12 R01 冻结街区、五档切片与整街复跑
 
 ```bash
@@ -164,5 +176,5 @@ cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a07_verify_sequen
 | **A03** | R03 已通过 | 半塌楼样板、13 套 PBR、23 个 OBJ、六路 Ogre2 证据 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh` |
 | **A04** | R03 待独立复核 | 场景一：断墙爬升/超高墙侧绕、钢筋锚固与墙后遮挡 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a04_launch_all.sh` |
 | **A05** | R02 待独立复核 | 场景二：悬空楼板正反例、双层交叠板与分块中空碰撞 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a05_launch_all.sh` |
-| **A06** | R01 / `step-A06-R01` | 场景三：连续平滑行人横穿/折返/车辆驶出与同初态对照 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh` |
+| **A06** | R02 待独立复核 | 场景三：连续平滑行人横穿/折返/车辆驶出与同初态对照 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh` |
 | **A07** | R01 / `step-A07-R01` | 场景四：连续废墟双间隔、街角盲区与单视点观测冲突 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a07_launch_all.sh` |

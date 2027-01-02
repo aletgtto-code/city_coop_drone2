@@ -44,7 +44,7 @@ collision_blocks:
   y_min: 46.8
   y_max: 49.2
   z_min: 4.78
-  z_max: 10.6
+  z_max: 9.0
 - id: S1_rubble_low
   group: S1
   x_min: 21.0
@@ -92,7 +92,7 @@ collision_blocks:
   y_min: 59.8
   y_max: 62.2
   z_min: 4.78
-  z_max: 10.6
+  z_max: 9.0
 - id: S2_rubble_high
   group: S2
   x_min: 20.5
@@ -147,7 +147,7 @@ cameras:
     pos:
     - 23.8
     - 48.0
-    - 21.0
+    - 17.0
     target:
     - 23.8
     - 48.0
@@ -169,7 +169,7 @@ cameras:
     pos:
     - 24.0
     - 61.0
-    - 21.0
+    - 17.0
     target:
     - 24.0
     - 61.0

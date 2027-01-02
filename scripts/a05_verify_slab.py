@@ -44,7 +44,7 @@ WORLD_FILE = PROJECT_ROOT / "world" / "zones" / "slab.sdf"
 META_FILE = PROJECT_ROOT / "world" / "zones" / "slab_meta.yaml"
 WORLD_NAME = "subject2_a05_slab"
 BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A05/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A05/R02")
 TB_DIR = REVIEW_DIR / "top_bottom"
 TZ_BJT = timezone(timedelta(hours=8))
 FORBIDDEN = [r"subject1", r"s01_empty_cam", r"s03_urban_block", r"s04_dual_uav", r"s05_dual_uav_cam", r"handoff/PLAN\.md"]
@@ -58,7 +58,7 @@ def eval_vertical_clearance_at(blocks: List[Dict], group: str, x: float, y: floa
         if b["group"] == group and b["x_min"] <= x <= b["x_max"] and b["y_min"] <= y <= b["y_max"]
     ])
     floor_z = 0.0
-    ceil_z = 10.0
+    ceil_z = 8.0
     # 地面堆积（z_min <= 0.01）抬高底界
     for z0, z1, _ in intervals:
         if z0 <= 0.01 and z1 < 2.2:
@@ -183,7 +183,7 @@ node.destroy_node(); rclpy.shutdown(); print(json.dumps(got))
             mag = float(((a[:, :, 0] > 200) & (a[:, :, 1] < 40) & (a[:, :, 2] > 200)).mean())
             vs[name] = {"bytes": fp.stat().st_size, "green_px": green_px, "red_px": red_px, "magenta": round(mag, 5)}
             log_lines.append(f"  [VIEW] {name}: green={green_px}, red={red_px}, magenta={mag:.5f}")
-        ok = (len(got) == len(topics)) and vs.get("top_pos", {}).get("green_px", 1) == 0 and vs.get("low_pos", {}).get("green_px", 0) >= 80 and vs.get("top_neg", {}).get("red_px", 1) == 0 and vs.get("low_neg", {}).get("red_px", 0) >= 80 and all(v["magenta"] < 0.005 for v in vs.values())
+        ok = (len(got) == len(topics)) and vs.get("top_pos", {}).get("green_px", 1) == 0 and vs.get("low_pos", {}).get("green_px", 0) >= 80 and vs.get("top_neg", {}).get("red_px", 1) == 0 and vs.get("low_neg", {}).get("red_px", 0) >= 80 and all(v["magenta"] == 0.0 for v in vs.values())
         log_lines.append(f"[TOP_BOTTOM_VIS] -> {'PASS' if ok else 'FAIL'}")
         return {"views": vs, "passed": ok}
     finally:
@@ -202,47 +202,8 @@ def check_lingering() -> List[str]:
     return [ln.strip() for ln in out.splitlines() if ln.strip() and "pgrep" not in ln and "a05_verify_slab.py" not in ln]
 
 
-def verify_launcher(log_lines: List[str]) -> Dict:
-    launcher = PROJECT_ROOT / "scripts" / "a05_launch_all.sh"
-    ctrl = f"/world/{WORLD_NAME}/control"
-    def ws(p):
-        dl = time.monotonic() + 20.0
-        while time.monotonic() < dl:
-            if p.poll() is not None: return False
-            if ctrl in subprocess.run(["ign", "service", "-l"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=3.0, check=False).stdout: return True
-            time.sleep(0.3)
-        return False
-    def rc():
-        try: out = subprocess.run(["ign", "topic", "-e", "-n", "1", "-t", f"/world/{WORLD_NAME}/clock"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=2.0, check=False).stdout
-        except subprocess.TimeoutExpired: return None
-        m = re.search(r"sim\s*\{([^}]*)\}", out or "", flags=re.DOTALL)
-        if not m: return None
-        sm = re.search(r"\bsec:\s*(-?\d+)", m.group(1)); nm = re.search(r"\bnsec:\s*(-?\d+)", m.group(1))
-        return float(int(sm.group(1)) if sm else 0) + float(int(nm.group(1)) if nm else 0) * 1e-9
-
-    p1 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    r1 = {"passed": False}
-    try:
-        if ws(p1) and p1.stdin:
-            time.sleep(1.2); p1.stdin.write("n\n"); p1.stdin.flush(); time.sleep(0.8); t0 = rc()
-            p1.stdin.write("y\n"); p1.stdin.flush(); time.sleep(1.5); t1 = rc()
-            p1.send_signal(signal.SIGINT); ec = p1.wait(timeout=12.0); time.sleep(0.8); l1 = check_lingering()
-            r1 = {"clock_before_y": 0.0 if t0 is None else round(t0, 3), "clock_after_y": None if t1 is None else round(t1, 3), "exit_code": ec, "lingering": l1, "passed": bool(((t0 is None) or t0 <= 0.01) and (t1 is not None and t1 >= 0.3) and len(l1) == 0)}
-    finally:
-        if p1.poll() is None: p1.kill(); p1.wait(timeout=3.0)
-    p2 = subprocess.Popen(["bash", str(launcher), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    r2 = {"passed": False}
-    try:
-        if ws(p2) and p2.stdin:
-            time.sleep(1.2); p2.stdin.write("q\n"); p2.stdin.flush(); ec2 = p2.wait(timeout=12.0); time.sleep(0.8); l2 = check_lingering()
-            r2 = {"exit_code": ec2, "lingering": l2, "passed": bool(ec2 == 0 and len(l2) == 0)}
-    finally:
-        if p2.poll() is None: p2.kill(); p2.wait(timeout=3.0)
-    p3 = subprocess.run(["bash", str(launcher), "--headless", "--auto-start", "--duration", "2"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=35.0, check=False)
-    time.sleep(0.8); l3 = check_lingering()
-    r3 = {"exit_code": p3.returncode, "lingering": l3, "passed": bool(p3.returncode == 0 and len(l3) == 0)}
-    log_lines.append(f"[LAUNCHER] P1={r1} | P2={r2} | P3={r3}")
-    return {"path1_y_sigint": r1, "path2_q_exit": r2, "path3_duration_exit": r3, "passed": bool(r1["passed"] and r2["passed"] and r3["passed"])}
+# 四种退出复用 A04 的双窗口验证，按 A05 世界话题隔离。
+from a04_verify_wall import verify_launcher
 
 
 def main() -> int:
@@ -251,7 +212,7 @@ def main() -> int:
     args = parser.parse_args()
     REVIEW_DIR.mkdir(parents=True, exist_ok=True); TB_DIR.mkdir(parents=True, exist_ok=True)
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
-    log_lines = [f"Subject2 A05 R01 场景二（倾斜悬空楼板与不规则下穿通道）验收日志 | 时间: {now_bjt}"]
+    log_lines = [f"Subject2 A05 R02 场景二（倾斜悬空楼板与不规则下穿通道）验收日志 | 时间: {now_bjt}"]
 
     sdf_ok = subprocess.run(["ign", "sdf", "-k", str(WORLD_FILE)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout.strip() == "Valid."
     xr = ET.parse(WORLD_FILE).getroot()
@@ -274,10 +235,12 @@ def main() -> int:
             try: txt = fp.read_text(encoding="utf-8")
             except Exception: continue
             scanned += 1
+            # 禁用词表是核验规则，不是旧目录访问。
+            txt = re.sub(r"^FORBIDDEN(?:_PATTERNS)? = \[.*?\]", "", txt, flags=re.M | re.S)
             for pat in FORBIDDEN:
                 for m in re.finditer(pat, txt): hits.append({"file": str(fp), "match": m.group(0)})
     iso_ok = len(hits) == 0
-    launch_res = verify_launcher(log_lines)
+    launch_res = verify_launcher(log_lines, "a05", WORLD_NAME)
     overall = bool(sdf_ok and scale_ok and sec_res["passed"] and view_res["passed"] and iso_ok and launch_res["passed"] and len(check_lingering()) == 0)
     summary = {"timestamp_bjt": now_bjt, "sdf_valid": sdf_ok, "sdf_scale": {"bad_visual_scale": bad_vs, "mesh_scales": ms, "ign_p_scales": ign_p, "passed": scale_ok}, "sections": sec_res, "views": view_res, "isolation": {"scanned": scanned, "hits": hits, "passed": iso_ok}, "launcher": launch_res, "overall_pass": overall}
     log_lines.extend(["\n=== JSON_SUMMARY_BEGIN ===", json.dumps(summary, ensure_ascii=False, indent=2), "=== JSON_SUMMARY_END ==="])

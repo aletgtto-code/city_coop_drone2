@@ -78,7 +78,10 @@ buildings:
   x_max: 48.0
   y_min: 2.0
   y_max: 15.0
-  height: 20.0
+  height: 9.5
+  damage_grade: 轻损
+  collapse_side: north
+  linked_zone: Z1_WALL
   color:
   - 0.68
   - 0.64
@@ -89,7 +92,10 @@ buildings:
   x_max: 102.0
   y_min: 2.0
   y_max: 15.0
-  height: 22.0
+  height: 11.5
+  damage_grade: 重损半塌
+  collapse_side: north
+  linked_zone: Z1_WALL
   color:
   - 0.62
   - 0.65
@@ -100,7 +106,10 @@ buildings:
   x_max: 146.0
   y_min: 2.0
   y_max: 15.0
-  height: 19.0
+  height: 7.5
+  damage_grade: 轻损
+  collapse_side: north
+  linked_zone: Z1_WALL
   color:
   - 0.7
   - 0.62
@@ -111,7 +120,10 @@ buildings:
   x_max: 52.0
   y_min: 105.0
   y_max: 118.0
-  height: 21.0
+  height: 9.0
+  damage_grade: 轻损
+  collapse_side: south
+  linked_zone: Z4_SEQUENCE
   color:
   - 0.66
   - 0.63
@@ -122,7 +134,10 @@ buildings:
   x_max: 104.0
   y_min: 105.0
   y_max: 118.0
-  height: 24.0
+  height: 11.0
+  damage_grade: 重损半塌
+  collapse_side: south
+  linked_zone: Z4_SEQUENCE
   color:
   - 0.58
   - 0.62
@@ -133,7 +148,10 @@ buildings:
   x_max: 146.0
   y_min: 105.0
   y_max: 118.0
-  height: 22.0
+  height: 10.0
+  damage_grade: 中损
+  collapse_side: south
+  linked_zone: Z4_SEQUENCE
   color:
   - 0.69
   - 0.66
@@ -144,7 +162,10 @@ buildings:
   x_max: 15.0
   y_min: 32.0
   y_max: 58.0
-  height: 20.0
+  height: 11.2
+  damage_grade: 重损半塌
+  collapse_side: east
+  linked_zone: Z2_SLAB
   color:
   - 0.65
   - 0.64
@@ -155,7 +176,10 @@ buildings:
   x_max: 15.0
   y_min: 64.0
   y_max: 88.0
-  height: 22.0
+  height: 10.2
+  damage_grade: 中损
+  collapse_side: east
+  linked_zone: Z2_SLAB
   color:
   - 0.6
   - 0.63
@@ -166,7 +190,10 @@ buildings:
   x_max: 158.0
   y_min: 32.0
   y_max: 58.0
-  height: 21.0
+  height: 8.5
+  damage_grade: 轻损
+  collapse_side: west
+  linked_zone: Z3_TRAFFIC
   color:
   - 0.64
   - 0.61
@@ -177,7 +204,10 @@ buildings:
   x_max: 158.0
   y_min: 64.0
   y_max: 88.0
-  height: 23.0
+  height: 9.2
+  damage_grade: 轻损
+  collapse_side: west
+  linked_zone: Z3_TRAFFIC
   color:
   - 0.61
   - 0.64
@@ -188,7 +218,10 @@ buildings:
   x_max: 71.0
   y_min: 33.0
   y_max: 57.0
-  height: 24.0
+  height: 10.8
+  damage_grade: 中损
+  collapse_side: south
+  linked_zone: Z1_WALL
   color:
   - 0.63
   - 0.6
@@ -199,7 +232,10 @@ buildings:
   x_max: 71.0
   y_min: 63.0
   y_max: 87.0
-  height: 26.0
+  height: 11.0
+  damage_grade: 中损
+  collapse_side: west
+  linked_zone: Z2_SLAB
   color:
   - 0.57
   - 0.6
@@ -210,7 +246,10 @@ buildings:
   x_max: 127.0
   y_min: 33.0
   y_max: 52.0
-  height: 27.0
+  height: 10.5
+  damage_grade: 轻损
+  collapse_side: west
+  linked_zone: Z3_TRAFFIC
   color:
   - 0.66
   - 0.61
@@ -221,7 +260,11 @@ buildings:
   x_max: 127.0
   y_min: 68.0
   y_max: 87.0
-  height: 28.0
+  height: 12.0
+  occlusion_core_height_m: 11.15
+  damage_grade: 中损
+  collapse_side: south
+  linked_zone: Z4_SEQUENCE
   color:
   - 0.55
   - 0.58
@@ -373,9 +416,9 @@ dual_uav_initial_poses:
   high_uav_H:
     x: 14.0
     y: 24.0
-    z: 20.0
+    z: 16.0
     yaw_rad: 0.0
-    note: 位于 H 初始观测带 15~25 m 中值高度，与 L 垂向间距 18 m >> 2 m
+    note: 位于 H 14–18 m 观测带中值，与 L 垂差 14 m
 occlusion_conflict_pair:
   id: CONFLICT_P1_P2
   occluder_building_id: BLDG_IE_N
@@ -390,8 +433,16 @@ occlusion_conflict_pair:
     y: 96.0
     z: 1.5
   h_altitude_band_m:
-  - 15.0
-  - 25.0
+  - 14.0
+  - 18.0
   h_building_clearance_m: 2.0
-  design_intent: 中东北高楼 BLDG_IE_N（高 28 m > H 最高限高 25 m）横亘于 P1 与 P2 之间，确保 H 在合法飞行高度带内任何单一固定机位均无法同时无遮挡直视
-    P1 与 P2
+  camera:
+    pitch_rad: 0.872665
+    hfov_rad: 1.22
+    resolution_px:
+    - 960
+    - 540
+    clip_m:
+    - 0.15
+    - 250.0
+  design_intent: 用中东北楼真实存在的残核和固定下俯有限视锥共同形成 P1/P2 同帧冲突。

@@ -24,6 +24,8 @@ WORLD_FILE="${PROJECT_ROOT}/world/a02_site_layout.sdf"
 RVIZ_CONFIG="${PROJECT_ROOT}/rviz/a02_site_layout.rviz"
 BRIDGE_BIN="/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
 WORLD_NAME="subject2_a02_site"
+# Gazebo 从工程内的 world 目录解析可移植 OBJ 相对路径。
+export IGN_GAZEBO_RESOURCE_PATH="${PROJECT_ROOT}/world${IGN_GAZEBO_RESOURCE_PATH:+:${IGN_GAZEBO_RESOURCE_PATH}}"
 
 HEADLESS=0
 AUTO_START=0

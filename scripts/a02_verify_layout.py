@@ -14,10 +14,7 @@
        均与全部 14 栋建筑保持正安全净空（无穿楼！）；
   3. 四类灾损区、等待区、恢复段、起终缓冲与双机初位完整性校验；
   4. 路线族 L1–L6 覆盖与训练/测试布局签名零重复审计（核验 split_manifest.csv）；
-  5. 三维射线-建筑 AABB 遮挡数学证明：
-     - 在高空机 H 全部合法飞行空间（X in [2,158], Y in [2,118], Z in [15,25], 距建筑外扩 2 m）
-       密集网格扫描，数学证明没有任何单一 H 固定机位能同时无遮挡直视冲突风险点 P1 与 P2，
-       同时验证存在独立可见 P1 的 H 机位与独立可见 P2 的 H 机位（双需求均有解！）；
+  5. 从实装残核与固定有限视锥核验全街区网格，记录遮挡前后的同帧可见数及独立见证。
   6. SDF 校验、目录隔离扫描与 scripts/a02_launch_all.sh 的 y 触发 + 三退出路径零残留校验。
 ================================================================================
 """
@@ -32,17 +29,19 @@ import signal
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import yaml
+from scipy.spatial.transform import Rotation
 
 
 # ==================== 第一部分：常量与路径配置 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R02")
 DEFAULT_LOG = REVIEW_DIR / "verify_a02.log"
 WORLD_NAME = "subject2_a02_site"
 CLOCK_TOPIC = f"/world/{WORLD_NAME}/clock"
@@ -59,56 +58,50 @@ FORBIDDEN_PATTERNS = [
 ]
 
 
-# ==================== 第二部分：三维线段与建筑 AABB 相交检测（Slab 算法） ====================
-def segment_intersects_aabb(
-    p0: Tuple[float, float, float],
-    p1: Tuple[float, float, float],
-    box_min: Tuple[float, float, float],
-    box_max: Tuple[float, float, float],
-) -> bool:
-    """使用 Kay-Kajiya Slab 算法判定 3D 线段 p0->p1 是否与轴对齐建筑包围盒相交。"""
-    tmin, tmax = 0.0, 1.0
-    for i in range(3):
-        d = p1[i] - p0[i]
-        if abs(d) < 1e-12:
-            if p0[i] < box_min[i] or p0[i] > box_max[i]:
-                return False
-        else:
-            t1 = (box_min[i] - p0[i]) / d
-            t2 = (box_max[i] - p0[i]) / d
-            if t1 > t2:
-                t1, t2 = t2, t1
-            tmin = max(tmin, t1)
-            tmax = min(tmax, t2)
-            if tmin > tmax:
-                return False
-    return True
+# ==================== 第二部分：读 SDF 实装几何，计算米制世界坐标包络 ====================
+def building_geometry(zones, world_path):
+    """读视觉件和残核，不从标称楼高倒推遮挡体。"""
+    models = {m.attrib["name"]: m for m in ET.parse(world_path).findall("./world/model")}
+    audited = {}
+    vertices = {}
+    for b in zones["buildings"]:
+        model = models[b["id"]]
+        model_pose = np.fromstring(model.findtext("pose"), sep=" ")
+        model_rot = Rotation.from_euler("xyz", model_pose[3:])
+        bounds = {}
+        for shape in model.findall("./link/visual") + model.findall("./link/collision"):
+            name = shape.attrib["name"]
+            pose = np.fromstring(shape.findtext("pose"), sep=" ")
+            geometry = shape.find("geometry")
+            mesh = geometry.find("mesh")
+            if mesh is None:
+                size = np.fromstring(geometry.findtext("box/size"), sep=" ")
+                points = np.array(np.meshgrid(*[[-.5, .5]] * 3)).reshape(3, -1).T * size
+            else:
+                path = world_path.parent / mesh.findtext("uri")
+                if path not in vertices:
+                    vertices[path] = np.array([line.split()[1:4] for line in path.read_text().splitlines()
+                                               if line.startswith("v ")], dtype=float)
+                points = vertices[path] * np.fromstring(mesh.findtext("scale"), sep=" ")
+            local = Rotation.from_euler("xyz", pose[3:]).apply(points) + pose[:3]
+            world = model_rot.apply(local) + model_pose[:3]
+            bounds[name] = (world.min(axis=0), world.max(axis=0))
+        audited[b["id"]] = bounds
+    return audited
 
 
-def point_in_building_margin(x: float, y: float, z: float, buildings: List[Dict[str, Any]], margin: float) -> bool:
-    """判断 3D 坐标点是否落入任意建筑水平外扩 margin 范围内（且高度低于建筑顶 + margin）。"""
-    for b in buildings:
-        if (
-            b["x_min"] - margin <= x <= b["x_max"] + margin
-            and b["y_min"] - margin <= y <= b["y_max"] + margin
-            and z <= b["height"] + margin
-        ):
-            return True
-    return False
-
-
-def has_unobstructed_los(
-    origin: Tuple[float, float, float],
-    target: Tuple[float, float, float],
-    buildings: List[Dict[str, Any]],
-) -> bool:
-    """检查从高空机位 origin 到风险点 target 的 3D 视线是否未被任何建筑遮挡。"""
-    for b in buildings:
-        bmin = (float(b["x_min"]), float(b["y_min"]), 0.0)
-        bmax = (float(b["x_max"]), float(b["y_max"]), float(b["height"]))
-        if segment_intersects_aabb(origin, target, bmin, bmax):
-            return False
-    return True
+def rays_hit_box(origins, target, bounds):
+    """Slab 算法：平行于盒面的坐标不参与求交区间，仍须在该轴边界内。"""
+    low, high = bounds
+    delta = target - origins
+    parallel = abs(delta) < 1e-12
+    denom = np.where(parallel, 1.0, delta)
+    t0 = (low - origins) / denom
+    t1 = (high - origins) / denom
+    enter = np.where(parallel, -np.inf, np.minimum(t0, t1)).max(axis=1)
+    leave = np.where(parallel, np.inf, np.maximum(t0, t1)).min(axis=1)
+    outside = (parallel & ((origins < low) | (origins > high))).any(axis=1)
+    return ~outside & (np.maximum(enter, 0) <= np.minimum(leave, 1))
 
 
 # ==================== 第三部分：街区高程、走廊净空、划分签名与遮挡校验 ====================
@@ -131,7 +124,7 @@ def verify_road_surface_and_zones(zones: Dict[str, Any], log_lines: List[str]) -
 
     l_pose = zones["dual_uav_initial_poses"]["low_uav_L"]
     h_pose = zones["dual_uav_initial_poses"]["high_uav_H"]
-    sep_ok = (h_pose["z"] - l_pose["z"]) >= 2.0 and (15.0 <= h_pose["z"] <= 25.0) and abs(l_pose["z"] - 2.0) < 1e-6
+    sep_ok = (h_pose["z"] - l_pose["z"]) >= 2.0 and (h_pose["z"] == 16.0) and abs(l_pose["z"] - 2.0) < 1e-6
 
     passed = bool(
         len(x_vec) == 321
@@ -228,66 +221,83 @@ def verify_split_manifest_and_families(log_lines: List[str]) -> Dict[str, Any]:
     }
 
 
-def verify_occlusion_conflict_3d(zones: Dict[str, Any], log_lines: List[str]) -> Dict[str, Any]:
-    """
-    在 H 全合法飞行空间（X in [4,156] step 4 m, Y in [4,116] step 4 m, Z in [15,25] step 2.5 m，
-    建筑安全外扩 2 m）执行 3D 射线-建筑 AABB 穷举校验：
-      - 统计仅可见 P1、仅可见 P2、两者同时可见、两者均不可见的合法 H 机位数；
-      - 证明同时可见 P1 与 P2 的合法机位数 == 0（不可被单一固定机位一眼看穿两处盲区！）；
-      - 且仅可见 P1 > 0、仅可见 P2 > 0（两处风险点均可通过 H 主动换位看清！）。
-    """
-    buildings = zones["buildings"]
+def frustum_mask(origins, target, camera, yaw_deg):
+    """相机采用固定俯仰及矩形针孔投影，角度仅对水平轴做偏航扫描。"""
+    dx, dy, dz = (target - origins).T[:, :, None]
+    yaw = np.deg2rad(yaw_deg)
+    c, s = math.cos(camera["pitch_rad"]), math.sin(camera["pitch_rad"])
+    forward = dx * np.cos(yaw) + dy * np.sin(yaw)
+    horizontal = -dx * np.sin(yaw) + dy * np.cos(yaw)
+    depth = c * forward - s * dz
+    vertical = s * forward + c * dz
+    tan_h = math.tan(camera["hfov_rad"] / 2)
+    w, h = camera["resolution_px"]
+    tan_v = tan_h * h / w
+    near, far = camera["clip_m"]
+    return ((depth >= near) & (depth <= far) & (abs(horizontal) <= tan_h * depth)
+            & (abs(vertical) <= tan_v * depth))
+
+
+def verify_occlusion_conflict_3d(zones, log_lines, world_path=None):
+    """全街区 0.5 m 空间网格与 1° 偏航，包含所有边界高度。"""
+    if world_path is None:
+        world_path = PROJECT_ROOT / "world/a02_site_layout.sdf"
     cp = zones["occlusion_conflict_pair"]
-    p1 = (float(cp["risk_point_1"]["x"]), float(cp["risk_point_1"]["y"]), float(cp["risk_point_1"]["z"]))
-    p2 = (float(cp["risk_point_2"]["x"]), float(cp["risk_point_2"]["y"]), float(cp["risk_point_2"]["z"]))
-    margin = float(cp["h_building_clearance_m"])
+    camera = cp["camera"]
+    targets = [np.array([cp[key][a] for a in "xyz"]) for key in ("risk_point_1", "risk_point_2")]
+    geometry = building_geometry(zones, world_path)
+    core = geometry[cp["occluder_building_id"]]["retained_core_col"]
+    heights = {key: round(float(max(hi[2] for _, hi in bounds.values())), 6)
+               for key, bounds in geometry.items()}
+    assert all(math.isclose(heights[b["id"]], b["height"], abs_tol=1e-5) for b in zones["buildings"])
+    assert all(np.allclose(limit, geometry[cp["occluder_building_id"]]["retained_core"][i])
+               for i, limit in enumerate(core))
+    axes = [np.arange(0, 160.25, .5), np.arange(0, 120.25, .5),
+            np.arange(cp["h_altitude_band_m"][0], cp["h_altitude_band_m"][1] + .25, .5)]
+    origins = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
+    yaw = np.arange(360)
+    both_poses = both_origins = baseline_poses = baseline_origins = 0
+    witnesses = [None, None]
 
-    total_legal = 0
-    only_p1 = 0
-    only_p2 = 0
-    both_visible = 0
-    neither_visible = 0
-    sample_p1_view: Optional[List[float]] = None
-    sample_p2_view: Optional[List[float]] = None
+    # 同时可见上界只使用真实存在的中东北楼残核。移除其他楼及饰件只可能新增可见位姿。
+    # 独立可见的正例则再过整街视觉包络，防止遗漏其他楼体造成虚假见证。
+    for first in range(0, len(origins), 2048):
+        batch = origins[first:first + 2048]
+        masks = [frustum_mask(batch, target, camera, yaw) for target in targets]
+        baseline = masks[0] & masks[1]
+        baseline_poses += int(baseline.sum())
+        baseline_origins += int(baseline.any(axis=1).sum())
+        clear = [~rays_hit_box(batch, target, core) for target in targets]
+        both = baseline & (clear[0] & clear[1])[:, None]
+        both_poses += int(both.sum())
+        both_origins += int(both.any(axis=1).sum())
+        for i, target in enumerate(targets):
+            if witnesses[i] is not None:
+                continue
+            candidates = np.flatnonzero(clear[i] & masks[i].any(axis=1))
+            if not len(candidates):
+                continue
+            miss = np.ones(len(candidates), dtype=bool)
+            for bounds in geometry.values():
+                low = np.min([lo for lo, _ in bounds.values()], axis=0)
+                high = np.max([hi for _, hi in bounds.values()], axis=0)
+                miss &= ~rays_hit_box(batch[candidates], target, (low, high))
+            if miss.any():
+                j = candidates[np.flatnonzero(miss)[0]]
+                possible = np.flatnonzero(masks[i][j])
+                witnesses[i] = [*batch[j].tolist(), int(possible[len(possible) // 2])]
 
-    for z in np.linspace(15.0, 25.0, 5):
-        for x in np.arange(4.0, 156.1, 4.0):
-            for y in np.arange(4.0, 116.1, 4.0):
-                if point_in_building_margin(float(x), float(y), float(z), buildings, margin):
-                    continue
-                total_legal += 1
-                origin = (float(x), float(y), float(z))
-                vis1 = has_unobstructed_los(origin, p1, buildings)
-                vis2 = has_unobstructed_los(origin, p2, buildings)
-                if vis1 and vis2:
-                    both_visible += 1
-                elif vis1:
-                    only_p1 += 1
-                    if sample_p1_view is None:
-                        sample_p1_view = [round(float(x), 1), round(float(y), 1), round(float(z), 1)]
-                elif vis2:
-                    only_p2 += 1
-                    if sample_p2_view is None:
-                        sample_p2_view = [round(float(x), 1), round(float(y), 1), round(float(z), 1)]
-                else:
-                    neither_visible += 1
-
-    passed = (total_legal > 0) and (both_visible == 0) and (only_p1 > 0) and (only_p2 > 0)
-    log_lines.append(
-        f"[OCCLUSION-3D] 扫描合法 H 机位数={total_legal} | 仅见P1={only_p1} (例:{sample_p1_view}) | "
-        f"仅见P2={only_p2} (例:{sample_p2_view}) | 同时见P1&P2={both_visible} | 均不可见={neither_visible} "
-        f"-> {'PASS' if passed else 'FAIL'}"
-    )
-    return {
-        "total_legal_h_viewpoints": total_legal,
-        "only_p1_visible": only_p1,
-        "only_p2_visible": only_p2,
-        "both_visible": both_visible,
-        "neither_visible": neither_visible,
-        "sample_p1_viewpoint": sample_p1_view,
-        "sample_p2_viewpoint": sample_p2_view,
-        "passed": passed,
-    }
+    passed = (len(heights) == 14 and 6 <= min(heights.values()) <= max(heights.values()) <= 12
+              and core[1][2] >= 9.5 and both_poses == 0 and baseline_poses > 0
+              and all(w is not None for w in witnesses))
+    log_lines.append(f"[FINITE_FRUSTUM] origins={len(origins)}, yaw={len(yaw)}, "
+                     f"both={both_origins}/{both_poses}, without_buildings={baseline_origins}/{baseline_poses}")
+    return {"grid_step_m": .5, "yaw_step_deg": 1, "camera": camera, "camera_origins": len(origins),
+            "sampled_poses": len(origins) * len(yaw), "both_visible": both_origins,
+            "both_visible_poses": both_poses, "both_without_occlusion": baseline_origins,
+            "both_poses_without_occlusion": baseline_poses,
+            "core_min_max_enu_m": [v.tolist() for v in core], "building_tops_m": heights,
+            "sample_p1_viewpoint": witnesses[0], "sample_p2_viewpoint": witnesses[1], "passed": bool(passed)}
 
 
 # ==================== 第四部分：隔离扫描、SDF 检查与一键启动三退出路径验证 ====================
@@ -306,6 +316,8 @@ def check_isolation(log_lines: List[str]) -> Dict[str, Any]:
             except Exception:
                 continue
             scanned += 1
+            # 历史核验器的禁用词表是审计规则，不是运行路径引用。
+            txt = re.sub(r"^FORBIDDEN(?:_PATTERNS)? = \[.*?\]", "", txt, flags=re.M | re.S)
             for pat in FORBIDDEN_PATTERNS:
                 for m in re.finditer(pat, txt):
                     hits.append({"file": str(fp), "match": m.group(0)})
@@ -351,19 +363,32 @@ def check_lingering() -> List[str]:
     return [ln.strip() for ln in out.splitlines() if ln.strip() and "pgrep" not in ln and "a02_verify_layout.py" not in ln]
 
 
-def verify_a02_launcher_paths(log_lines: List[str]) -> Dict[str, Any]:
+def verify_a02_launcher_paths(log_lines: List[str], gui: bool) -> Dict[str, Any]:
     """实测 scripts/a02_launch_all.sh 的 y 触发 + SIGINT、q 退出、--duration 2 三种真实退出零残留。"""
     launcher = PROJECT_ROOT / "scripts" / "a02_launch_all.sh"
+    mode = [] if gui else ["--headless"]
 
     # 路径 1：输 n 保持暂停 -> 输 y 推进 -> 仅向 bash 主进程发 SIGINT
     p1 = subprocess.Popen(
-        ["bash", str(launcher), "--headless"],
+        ["bash", str(launcher), *mode],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     path1 = {"stayed_paused": False, "started_after_y": False, "exit_code": None, "lingering": [], "passed": False}
     try:
         if wait_for_service(p1) and p1.stdin is not None:
-            time.sleep(1.2)
+            # GUI 模式在发 y 之前等待两套桌面视图都实际映射到 X11。
+            windows = []
+            if gui:
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    tree = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
+                    windows = [line.strip() for line in tree.splitlines()
+                               if re.search(r'"[^"]*(?:Gazebo|RViz)[^"]*":.*\b[1-9]\d{2,}x[1-9]\d{2,}', line, re.I)]
+                    if any("gazebo" in w.lower() for w in windows) and any(".rviz - rviz" in w.lower() for w in windows):
+                        break
+                    time.sleep(.25)
+            gui_ok = not gui or (
+                any("gazebo" in w.lower() for w in windows) and any(".rviz - rviz" in w.lower() for w in windows))
             p1.stdin.write("n\n")
             p1.stdin.flush()
             time.sleep(0.8)
@@ -385,7 +410,8 @@ def verify_a02_launcher_paths(log_lines: List[str]) -> Dict[str, Any]:
                 "started_after_y": started,
                 "exit_code": ec,
                 "lingering": ling,
-                "passed": bool(stayed and started and len(ling) == 0),
+                "desktop_windows": windows,
+                "passed": bool(stayed and started and ec == 130 and len(ling) == 0 and gui_ok),
             }
     finally:
         if p1.poll() is None:
@@ -395,7 +421,7 @@ def verify_a02_launcher_paths(log_lines: List[str]) -> Dict[str, Any]:
 
     # 路径 2：输入 q 退出
     p2 = subprocess.Popen(
-        ["bash", str(launcher), "--headless"],
+        ["bash", str(launcher), *mode],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     path2 = {"exit_code": None, "lingering": [], "passed": False}
@@ -416,7 +442,7 @@ def verify_a02_launcher_paths(log_lines: List[str]) -> Dict[str, Any]:
 
     # 路径 3：--auto-start --duration 2 自然退出
     p3 = subprocess.run(
-        ["bash", str(launcher), "--headless", "--auto-start", "--duration", "2"],
+        ["bash", str(launcher), *mode, "--auto-start", "--duration", "2"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30.0, check=False,
     )
     time.sleep(0.6)
@@ -435,13 +461,14 @@ def verify_a02_launcher_paths(log_lines: List[str]) -> Dict[str, Any]:
 # ==================== 第五部分：主入口 ====================
 def main() -> int:
     parser = argparse.ArgumentParser(description="A02 街区总图、高程、路线族与三维遮挡独立校验")
+    parser.add_argument("--gui", action="store_true", help="带 Gazebo 和 RViz2 窗口验证三条退出路径")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help="验收日志输出路径")
     args = parser.parse_args()
 
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
     log_lines = [
         "================================================================================",
-        f"Subject2 A02 R01 街区总图、道路高程、路线族与三维遮挡验证日志 | 时间: {now_bjt}",
+        f"Subject2 A02 R02 街区总图、道路高程、路线族与三维遮挡验证日志 | 时间: {now_bjt}",
         "================================================================================",
     ]
 
@@ -466,7 +493,7 @@ def main() -> int:
     split_res = verify_split_manifest_and_families(log_lines)
     occ_res = verify_occlusion_conflict_3d(zones, log_lines)
     iso_res = check_isolation(log_lines)
-    launch_res = verify_a02_launcher_paths(log_lines)
+    launch_res = verify_a02_launcher_paths(log_lines, args.gui)
     ling_final = check_lingering()
 
     overall_pass = bool(

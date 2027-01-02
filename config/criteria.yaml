@@ -146,7 +146,7 @@ low_uav_corridor:
   corridor_height_max:
     name: "近地走廊相对原路面最高允许高度"
     unit: "m"
-    value: 10.00
+    value: 8.00
     source: "计划第2.1节"
     applicable_scenarios: ["A04-A12", "B01-G05"]
     calibration_sample: "A04 高墙侧绕分界与 B01 走廊冻结"
@@ -176,7 +176,7 @@ high_uav_observation:
   altitude_band_min:
     name: "高空机相对原路面观测高度带下限"
     unit: "m"
-    value: 15.0
+    value: 14.0
     source: "计划第2.1节"
     applicable_scenarios: ["A07-G05"]
     calibration_sample: "A09 双视角遮挡与建筑防碰撞核验"
@@ -185,12 +185,39 @@ high_uav_observation:
   altitude_band_max:
     name: "高空机相对原路面观测高度带上限"
     unit: "m"
-    value: 25.0
+    value: 18.0
     source: "计划第2.1节"
     applicable_scenarios: ["A07-G05"]
     calibration_sample: "A09 双视角遮挡与街区限高核验"
     freeze_step: "A09"
     version: "v0.1-draft"
+  initial_altitude:
+    name: "高空机标称初始高度"
+    unit: "m"
+    value: 16.0
+    source: "计划 V1.3 第2.1节"
+    applicable_scenarios: ["A02-G05"]
+    calibration_sample: "A02-R02 街区实装与有限视锥穷举"
+    freeze_step: "A02"
+    version: "v1.3"
+  fixed_pitch:
+    name: "方案 A 固定下俯角"
+    unit: "rad"
+    value: 0.872665
+    source: "计划 V1.3 第2.1节"
+    applicable_scenarios: ["A02-G05"]
+    calibration_sample: "A02-R02 街区实装与有限视锥穷举"
+    freeze_step: "A02"
+    version: "v1.3"
+  building_height_max:
+    name: "灾损主楼最高允许高度"
+    unit: "m"
+    value: 12.0
+    source: "计划 V1.3 第2.1节"
+    applicable_scenarios: ["A02-G05"]
+    calibration_sample: "A02-R02 街区实装与有限视锥穷举"
+    freeze_step: "A02"
+    version: "v1.3"
   gimbal_learning_enabled:
     name: "核心主线是否启用云台俯仰联合学习"
     unit: "布尔"

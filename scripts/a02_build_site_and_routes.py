@@ -18,13 +18,13 @@
      沥青路/标线/人行道、建筑立面轮廓、平滑坡道、四区标示与双机初始位置）：
      - world/a02_site_layout.sdf
   5. 验收证据图与训练/测试布局签名零重复清单：
-     - /home/a/city_coop_drone/review/subject2_review/A02/R01/site_plan.png
-     - /home/a/city_coop_drone/review/subject2_review/A02/R01/split_manifest.csv
+     - /home/a/city_coop_drone/review/subject2_review/A02/R02/site_plan.png
+     - /home/a/city_coop_drone/review/subject2_review/A02/R02/split_manifest.csv
 
 坐标系与单位：
   - 世界局部坐标系：ENU（X 东向 [0, 160] m，Y 北向 [0, 120] m，Z 天向高度 m）；
   - 近地机 L 固定参考高度基准：z_ref(x, y) = z0(x, y) + 2.0 m；
-  - 高空机 H 观测高度带：z_H ∈ [15.0, 25.0] m（高于原路面，且需避开 18–28 m 城市楼宇）。
+  - 高空机 H 观测高度带：z_H ∈ [14.0, 18.0] m（高于原路面，固定俯视 50°）。
 ================================================================================
 """
 
@@ -46,7 +46,7 @@ import yaml
 
 # ==================== 第一部分：工程路径与 160x120 m 街区全局几何常量 ====================
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R01")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A02/R02")
 
 SITE_WIDTH_X = 160.0   # 东西向总长 160 m
 SITE_DEPTH_Y = 120.0   # 南北向总宽 120 m
@@ -103,28 +103,28 @@ ROADS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# 城市建筑地块定义（真实多层楼宇尺度，内街角楼高 26~28 m 超过 H 最大限高 25 m，形成真实物理遮挡）
+# 原街坊足迹与逐栋灾损等级。垮塌朝向决定临街破口和墙脚裙坡的朝向。
 BUILDINGS: List[Dict[str, Any]] = [
     # 外围南侧街坊（Y in [2, 15]）
-    {"id": "BLDG_S1", "label": "南1号综合楼", "x_min": 16.0, "x_max": 48.0, "y_min": 2.0, "y_max": 15.0, "height": 20.0, "color": [0.68, 0.64, 0.58]},
-    {"id": "BLDG_S2", "label": "南2号办公楼", "x_min": 54.0, "x_max": 102.0, "y_min": 2.0, "y_max": 15.0, "height": 22.0, "color": [0.62, 0.65, 0.68]},
-    {"id": "BLDG_S3", "label": "南3号住宅楼", "x_min": 108.0, "x_max": 146.0, "y_min": 2.0, "y_max": 15.0, "height": 19.0, "color": [0.70, 0.62, 0.56]},
+    {"id": "BLDG_S1", "label": "南1号综合楼", "x_min": 16.0, "x_max": 48.0, "y_min": 2.0, "y_max": 15.0, "height": 9.5, "damage_grade": "轻损", "collapse_side": "north", "linked_zone": "Z1_WALL", "color": [0.68, 0.64, 0.58]},
+    {"id": "BLDG_S2", "label": "南2号办公楼", "x_min": 54.0, "x_max": 102.0, "y_min": 2.0, "y_max": 15.0, "height": 11.5, "damage_grade": "重损半塌", "collapse_side": "north", "linked_zone": "Z1_WALL", "color": [0.62, 0.65, 0.68]},
+    {"id": "BLDG_S3", "label": "南3号住宅楼", "x_min": 108.0, "x_max": 146.0, "y_min": 2.0, "y_max": 15.0, "height": 7.5, "damage_grade": "轻损", "collapse_side": "north", "linked_zone": "Z1_WALL", "color": [0.70, 0.62, 0.56]},
     # 外围北侧街坊（Y in [105, 118]）
-    {"id": "BLDG_N1", "label": "北1号住宅楼", "x_min": 16.0, "x_max": 52.0, "y_min": 105.0, "y_max": 118.0, "height": 21.0, "color": [0.66, 0.63, 0.60]},
-    {"id": "BLDG_N2", "label": "北2号高层楼", "x_min": 58.0, "x_max": 104.0, "y_min": 105.0, "y_max": 118.0, "height": 24.0, "color": [0.58, 0.62, 0.67]},
-    {"id": "BLDG_N3", "label": "北3号商住楼", "x_min": 110.0, "x_max": 146.0, "y_min": 105.0, "y_max": 118.0, "height": 22.0, "color": [0.69, 0.66, 0.61]},
+    {"id": "BLDG_N1", "label": "北1号住宅楼", "x_min": 16.0, "x_max": 52.0, "y_min": 105.0, "y_max": 118.0, "height": 9.0, "damage_grade": "轻损", "collapse_side": "south", "linked_zone": "Z4_SEQUENCE", "color": [0.66, 0.63, 0.60]},
+    {"id": "BLDG_N2", "label": "北2号高层楼", "x_min": 58.0, "x_max": 104.0, "y_min": 105.0, "y_max": 118.0, "height": 11.0, "damage_grade": "重损半塌", "collapse_side": "south", "linked_zone": "Z4_SEQUENCE", "color": [0.58, 0.62, 0.67]},
+    {"id": "BLDG_N3", "label": "北3号商住楼", "x_min": 110.0, "x_max": 146.0, "y_min": 105.0, "y_max": 118.0, "height": 10.0, "damage_grade": "中损", "collapse_side": "south", "linked_zone": "Z4_SEQUENCE", "color": [0.69, 0.66, 0.61]},
     # 外围西侧街坊（X in [2, 15]）
-    {"id": "BLDG_W1", "label": "西1号楼", "x_min": 2.0, "x_max": 15.0, "y_min": 32.0, "y_max": 58.0, "height": 20.0, "color": [0.65, 0.64, 0.62]},
-    {"id": "BLDG_W2", "label": "西2号楼", "x_min": 2.0, "x_max": 15.0, "y_min": 64.0, "y_max": 88.0, "height": 22.0, "color": [0.60, 0.63, 0.65]},
+    {"id": "BLDG_W1", "label": "西1号楼", "x_min": 2.0, "x_max": 15.0, "y_min": 32.0, "y_max": 58.0, "height": 11.2, "damage_grade": "重损半塌", "collapse_side": "east", "linked_zone": "Z2_SLAB", "color": [0.65, 0.64, 0.62]},
+    {"id": "BLDG_W2", "label": "西2号楼", "x_min": 2.0, "x_max": 15.0, "y_min": 64.0, "y_max": 88.0, "height": 10.2, "damage_grade": "中损", "collapse_side": "east", "linked_zone": "Z2_SLAB", "color": [0.60, 0.63, 0.65]},
     # 外围东侧街坊（X in [145, 158]）
-    {"id": "BLDG_E1", "label": "东1号楼", "x_min": 145.0, "x_max": 158.0, "y_min": 32.0, "y_max": 58.0, "height": 21.0, "color": [0.64, 0.61, 0.58]},
-    {"id": "BLDG_E2", "label": "东2号楼", "x_min": 145.0, "x_max": 158.0, "y_min": 64.0, "y_max": 88.0, "height": 23.0, "color": [0.61, 0.64, 0.67]},
-    # 中心西街坊（X in [33, 71], Y in [33, 87]，分南北两栋留中庭，楼高 24~26 m）
-    {"id": "BLDG_IW_S", "label": "中西南高层楼", "x_min": 33.0, "x_max": 71.0, "y_min": 33.0, "y_max": 57.0, "height": 24.0, "color": [0.63, 0.60, 0.56]},
-    {"id": "BLDG_IW_N", "label": "中西北高层楼", "x_min": 33.0, "x_max": 71.0, "y_min": 63.0, "y_max": 87.0, "height": 26.0, "color": [0.57, 0.60, 0.64]},
-    # 中心东街坊（被 B_ALLEY 分隔为南北两座高楼，27~28 m 形成强街角遮挡与观测冲突！）
-    {"id": "BLDG_IE_S", "label": "中东南街角主楼", "x_min": 89.0, "x_max": 127.0, "y_min": 33.0, "y_max": 52.0, "height": 27.0, "color": [0.66, 0.61, 0.55]},
-    {"id": "BLDG_IE_N", "label": "中东北街角高楼（核心遮挡体）", "x_min": 89.0, "x_max": 127.0, "y_min": 68.0, "y_max": 87.0, "height": 28.0, "color": [0.55, 0.58, 0.63]},
+    {"id": "BLDG_E1", "label": "东1号楼", "x_min": 145.0, "x_max": 158.0, "y_min": 32.0, "y_max": 58.0, "height": 8.5, "damage_grade": "轻损", "collapse_side": "west", "linked_zone": "Z3_TRAFFIC", "color": [0.64, 0.61, 0.58]},
+    {"id": "BLDG_E2", "label": "东2号楼", "x_min": 145.0, "x_max": 158.0, "y_min": 64.0, "y_max": 88.0, "height": 9.2, "damage_grade": "轻损", "collapse_side": "west", "linked_zone": "Z3_TRAFFIC", "color": [0.61, 0.64, 0.67]},
+    # 中心西街坊（X in [33, 71], Y in [33, 87]，分南北两栋留中庭）
+    {"id": "BLDG_IW_S", "label": "中西南高层楼", "x_min": 33.0, "x_max": 71.0, "y_min": 33.0, "y_max": 57.0, "height": 10.8, "damage_grade": "中损", "collapse_side": "south", "linked_zone": "Z1_WALL", "color": [0.63, 0.60, 0.56]},
+    {"id": "BLDG_IW_N", "label": "中西北高层楼", "x_min": 33.0, "x_max": 71.0, "y_min": 63.0, "y_max": 87.0, "height": 11.0, "damage_grade": "中损", "collapse_side": "west", "linked_zone": "Z2_SLAB", "color": [0.57, 0.60, 0.64]},
+    # 中心东街坊（支路以北保留低于 H 高度带的实体遮挡残核）
+    {"id": "BLDG_IE_S", "label": "中东南街角主楼", "x_min": 89.0, "x_max": 127.0, "y_min": 33.0, "y_max": 52.0, "height": 10.5, "damage_grade": "轻损", "collapse_side": "west", "linked_zone": "Z3_TRAFFIC", "color": [0.66, 0.61, 0.55]},
+    {"id": "BLDG_IE_N", "label": "中东北街角高楼（核心遮挡体）", "x_min": 89.0, "x_max": 127.0, "y_min": 68.0, "y_max": 87.0, "height": 12.0, "occlusion_core_height_m": 11.15, "damage_grade": "中损", "collapse_side": "south", "linked_zone": "Z4_SEQUENCE", "color": [0.55, 0.58, 0.63]},
 ]
 
 
@@ -243,16 +243,17 @@ def build_zones_dict() -> Dict[str, Any]:
         },
         "dual_uav_initial_poses": {
             "low_uav_L": {"x": 14.0, "y": 24.0, "z": 2.0, "yaw_rad": 0.0, "note": "位于起点缓冲中心，高度严格等于 z0(14,24)+2.0 m"},
-            "high_uav_H": {"x": 14.0, "y": 24.0, "z": 20.0, "yaw_rad": 0.0, "note": "位于 H 初始观测带 15~25 m 中值高度，与 L 垂向间距 18 m >> 2 m"},
+            "high_uav_H": {"x": 14.0, "y": 24.0, "z": 16.0, "yaw_rad": 0.0, "note": "位于 H 14–18 m 观测带中值，与 L 垂差 14 m"},
         },
         "occlusion_conflict_pair": {
             "id": "CONFLICT_P1_P2",
             "occluder_building_id": "BLDG_IE_N",
             "risk_point_1": {"name": "中东支路动态盲区风险点 P1", "x": 104.0, "y": 60.0, "z": 1.0},
             "risk_point_2": {"name": "北主干道连续废墟后方风险点 P2", "x": 108.0, "y": 96.0, "z": 1.5},
-            "h_altitude_band_m": [15.0, 25.0],
+            "h_altitude_band_m": [14.0, 18.0],
             "h_building_clearance_m": 2.0,
-            "design_intent": "中东北高楼 BLDG_IE_N（高 28 m > H 最高限高 25 m）横亘于 P1 与 P2 之间，确保 H 在合法飞行高度带内任何单一固定机位均无法同时无遮挡直视 P1 与 P2",
+            "camera": {"pitch_rad": 0.872665, "hfov_rad": 1.22, "resolution_px": [960, 540], "clip_m": [0.15, 250.0]},
+            "design_intent": "用中东北楼真实存在的残核和固定下俯有限视锥共同形成 P1/P2 同帧冲突。",
         },
     }
 
@@ -478,14 +479,110 @@ def build_routes_dict() -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
 
 
 # ==================== 第四部分：生成 A02 Ignition Gazebo 三维街区总图世界 ====================
+def damaged_building_sdf(b: Dict[str, Any], material_for=None) -> str:
+    """在局部坐标装配楼体，局部 -Y 始终朝向受损临街面。"""
+    face = b["collapse_side"]
+    yaw = {"south": 0, "east": math.pi / 2, "north": math.pi, "west": -math.pi / 2}[face]
+    along_x = face in ("south", "north")
+    dims = (b["x_max"] - b["x_min"], b["y_max"] - b["y_min"])
+    width, depth = dims if along_x else dims[::-1]
+    x, y = ((b[f"{a}_min"] + b[f"{a}_max"]) / 2 for a in ("x", "y"))
+    h = b["height"]
+    severity = {"轻损": 0, "中损": 1, "重损半塌": 2}[b["damage_grade"]]
+    core_h = b.get("occlusion_core_height_m", h - (1.6, 2.5, 3.5)[severity])
+    edge = -depth / 2
+    parts = [f'<model name="{b["id"]}"><static>true</static>'
+             f'<pose>{x} {y} 0 0 0 {yaw:.12f}</pose><link name="structure">']
+    palette = {
+        "facade_concrete": tuple(b["color"]), "fractured_concrete": (0.45, 0.40, 0.34),
+        "window_glass": (0.09, 0.14, 0.17), "rebar_rusted": (0.34, 0.18, 0.10),
+        "rubble_aggregate": (0.50, 0.43, 0.36), "curb_concrete": (0.50, 0.50, 0.47),
+    }
+
+    # 实体件的可视与碰撞共用位姿和尺寸。钢筋与窗饰只作可视细节。
+    def part(name, pose, shape, material, solid=True):
+        pose_xml = "<pose>" + " ".join(f"{v:.6f}" for v in pose) + "</pose>"
+        geometry = f"<geometry>{shape}</geometry>"
+        if material_for:
+            color = material_for(material)
+        else:
+            rgb = " ".join(map(str, palette[material]))
+            color = f"<material><ambient>{rgb} 1</ambient><diffuse>{rgb} 1</diffuse></material>"
+        parts.append(f'<visual name="{name}">{pose_xml}{geometry}{color}</visual>')
+        if solid:
+            parts.append(f'<collision name="{name}_col">{pose_xml}{geometry}</collision>')
+
+    def box(name, pos, size, material="facade_concrete", solid=True):
+        dims_xml = " ".join(f"{v:.6f}" for v in size)
+        part(name, (*pos, 0, 0, 0), f"<box><size>{dims_xml}</size></box>", material, solid)
+
+    def mesh(name, file, pos, scale, material, roll=0, pitch=0, angle=0, solid=True):
+        scale_xml = " ".join(f"{v:.6f}" for v in scale)
+        shape = (f"<mesh><uri>assets/meshes/{file}.obj</uri>"
+                 f"<scale>{scale_xml}</scale></mesh>")
+        part(name, (*pos, roll, pitch, angle), shape, material, solid)
+
+    # 残核内缩让窗框有真实进深。遮挡验算直接读 SDF 的这块实心碰撞几何。
+    front = edge + 0.52
+    box("retained_core", (0, 0.14, core_h / 2), (width - 0.66, depth - 0.76, core_h))
+    box("rear_upper_wing", (-width * .12, depth * .23, (h + core_h) / 2 - .24),
+        (width * .69, depth * .47, h - core_h + .06))
+    box("intact_parapet", (-width * .21, depth * .43, h - .21), (width * .49, .22, .42))
+    box("broken_parapet_return", (width * .15, depth * .31, h - .36), (.24, depth * .24, .54))
+
+    # 临街层间梁、窗间柱和外挑窗台组成退入式开间，局部缺柱直接露出断层背板。
+    bays = max(4, round(width / 3.35))
+    floors = max(2, min(4, round(h / 2.75)))
+    for floor in range(floors):
+        step = core_h / floors
+        z = floor * step
+        box(f"sill_course_{floor}", (0, front - .25, z + .28),
+            (width - .7, .43, .56), "curb_concrete")
+        for bay in range(bays):
+            u = (bay + .5 - bays / 2) * (width - .9) / bays
+            # 破口下宽上窄，并保留不规则半截边柱。
+            broken = severity > 0 and floor == floors - 1 and abs(u - width * .18) < (1.55 + severity)
+            if broken:
+                continue
+            box(f"pier_{floor}_{bay}", (u - .63, front - .23, z + (step + .45) / 2),
+                (.42, .46, step - .45))
+            pane = (1.02, .032, step * .47)
+            if (bay + floor) % (4 - severity):
+                box(f"recessed_glazing_{floor}_{bay}", (u + .10, front - .07, z + step * .56),
+                    pane, "window_glass", False)
+            box(f"window_head_{floor}_{bay}", (u + .05, front - .31, z + step * .86),
+                (1.26, .26, .16), "curb_concrete")
+
+    # 沿破口布置斜塌楼板、锯齿残边与断口锚固钢筋。余高允许屋顶设备退到女儿墙以下。
+    mesh("tilted_roof_break", "fractured_slab", (width * .23, -depth * .16, core_h - .56),
+         (min(width / 7.8, 1.65), min(depth / 6.6, 1.55), 1), "fractured_concrete",
+         roll=.14 + .07 * severity, pitch=-.12)
+    mesh("jagged_edge", "fractured_wall_segment", (width * .16, front - .16, core_h - 1.52),
+         (.62, .37, .55), "fractured_concrete", angle=.04)
+    mesh("anchored_rebar", "exposed_rebar_bundle", (width * .16, front - .23, core_h - .91),
+         (.85, .40, .8), "rebar_rusted", pitch=.58, angle=-1.25, solid=False)
+    box("roof_equipment", (-width * .21, depth * .26, h - .35), (1.55, 1.1, .68), "curb_concrete")
+
+    # 墙脚按灾损程度顺坡铺碎块，保留 Z3 车道；更大的路面塌落段由各分区布置。
+    mesh("fallen_apron", "rubble_mound_base", (width * .16, edge - .32, 0),
+         (.84 + .3 * severity, .48 + .09 * severity, .47 + .25 * severity), "rubble_aggregate")
+    for index in range(4 + 2 * severity):
+        scale = 1.0 - .055 * index
+        mesh(f"apron_fragment_{index}", "boulder_medium" if index < 3 else "boulder_small",
+             (width * .16 - 2.2 + .65 * index, edge - .91 - .17 * (index % 3), 0),
+             (scale, scale, scale), "fractured_concrete", angle=index * 1.41)
+    parts.append("</link></model>")
+    return "\n".join(parts)
+
+
 def build_a02_sdf_world(zones: Dict[str, Any]) -> str:
     """
     生成 world/a02_site_layout.sdf：
     在 Ignition Gazebo Fortress 6.18.0 中直观呈现 160x120 m 街区总图：
       - 深灰沥青道路与人行道缘石、白色双黄/虚线标线；
       - 东连接路与中东支路平滑坡道几何分段（精确采样 z0 高程，直观可见坡道起伏）；
-      - 14 栋带屋顶女儿墙与层次材质的城市多层建筑（高 19–28 m，其中中东北核心遮挡楼 28 m）；
-      - 四类灾损区、起终缓冲区与双机（L 2 m / H 20 m）初始起飞点地面与空间标识。
+      - 14 栋带屋顶女儿墙与层次材质的城市多层建筑（高 7.5–12 m，其中中东北核心遮挡楼 12 m）；
+      - 四类灾损区、起终缓冲区与双机（L 2 m / H 16 m）初始起飞点地面与空间标识。
     """
     lines: List[str] = [
         '<?xml version="1.0" ?>',
@@ -496,7 +593,7 @@ def build_a02_sdf_world(zones: Dict[str, Any]) -> str:
         "功能说明：",
         "  160 m x 120 m 城市街区总图与灾前道路高程三维布局世界（Ignition Gazebo Fortress 6.18.0）。",
         "  包含两条平行主干道、三条横向连接路、一条中东支路、东侧平滑坡道（最高 +1.6 m）、",
-        "  14 栋真实尺度城市建筑体块（19–28 m）、四类灾损规划分区标示与双机初始位姿标识。",
+        "  14 栋真实尺度城市建筑体块（7.5–12 m）、四类灾损规划分区标示与双机初始位姿标识。",
         "  （精细化灾损废墟资产与纹理将在 A03–A07 依次深化加载。）",
         "================================================================================",
         "-->",
@@ -617,36 +714,9 @@ def build_a02_sdf_world(zones: Dict[str, Any]) -> str:
         )
     lines.append("    </link></model>")
 
-    # 3. 14 栋城市多层建筑（含建筑主体、裙楼基座、屋顶女儿墙与分层色带，非单一简陋方块）
-    for b in BUILDINGS:
-        cx = 0.5 * (b["x_min"] + b["x_max"])
-        cy = 0.5 * (b["y_min"] + b["y_max"])
-        sx = b["x_max"] - b["x_min"]
-        sy = b["y_max"] - b["y_min"]
-        h = b["height"]
-        r, g, bl = b["color"]
-        lines.extend([
-            f'    <model name="{b["id"]}"><static>true</static><link name="body">',
-            f'      <collision name="col"><pose>{cx:.2f} {cy:.2f} {0.5 * h:.2f} 0 0 0</pose>'
-            f'<geometry><box><size>{sx:.2f} {sy:.2f} {h:.2f}</size></box></geometry></collision>',
-            # 建筑主体
-            f'      <visual name="main"><pose>{cx:.2f} {cy:.2f} {0.5 * h:.2f} 0 0 0</pose>'
-            f'<geometry><box><size>{sx:.2f} {sy:.2f} {h:.2f}</size></box></geometry>'
-            f'<material><ambient>{r*0.75:.2f} {g*0.75:.2f} {bl*0.75:.2f} 1</ambient>'
-            f'<diffuse>{r:.2f} {g:.2f} {bl:.2f} 1</diffuse></material></visual>',
-            # 底层裙楼基座（深灰石材）
-            f'      <visual name="plinth"><pose>{cx:.2f} {cy:.2f} 1.80 0 0 0</pose>'
-            f'<geometry><box><size>{sx + 0.3:.2f} {sy + 0.3:.2f} 3.60</size></box></geometry>'
-            f'<material><ambient>0.34 0.35 0.37 1</ambient><diffuse>0.42 0.43 0.45 1</diffuse></material></visual>',
-            # 屋顶女儿墙边框与设备机房
-            f'      <visual name="roof_cap"><pose>{cx:.2f} {cy:.2f} {h + 0.35:.2f} 0 0 0</pose>'
-            f'<geometry><box><size>{sx + 0.2:.2f} {sy + 0.2:.2f} 0.70</size></box></geometry>'
-            f'<material><ambient>0.42 0.43 0.44 1</ambient><diffuse>0.52 0.53 0.54 1</diffuse></material></visual>',
-            f'      <visual name="roof_mech"><pose>{cx:.2f} {cy:.2f} {h + 1.35:.2f} 0 0 0</pose>'
-            f'<geometry><box><size>{sx * 0.32:.2f} {sy * 0.32:.2f} 1.30</size></box></geometry>'
-            f'<material><ambient>0.38 0.40 0.43 1</ambient><diffuse>0.48 0.50 0.53 1</diffuse></material></visual>',
-            "    </link></model>",
-        ])
+    # 3. 从同一装配函数生成 14 栋建筑，避免碰撞、残核和受损立面的坐标分离。
+    for building in zones["buildings"]:
+        lines.append(damaged_building_sdf(building))
 
     # 4. 四类灾损规划分区地面半透明标示带（不带碰撞体，仅用于 A02 总图可视化定位）
     zone_rgb = {
@@ -718,7 +788,7 @@ def render_site_plan_png(zones: Dict[str, Any], anchors: Dict[str, Any], out_png
         cx = 0.5 * (b["x_min"] + b["x_max"])
         cy = 0.5 * (b["y_min"] + b["y_max"])
         ax.text(
-            cx, cy, f"{b['id']}\nH={b['height']:.0f}m",
+            cx, cy, f"{b['id']}\nH={b['height']:.1f}m · {b['linked_zone'][:2]}",
             ha="center", va="center", fontsize=7.5,
             fontweight="bold" if is_occluder else "normal",
             color="white" if is_occluder else "#1F262E",

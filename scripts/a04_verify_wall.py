@@ -45,7 +45,7 @@ WORLD_FILE = PROJECT_ROOT / "world" / "zones" / "wall.sdf"
 META_FILE = PROJECT_ROOT / "world" / "zones" / "wall_meta.yaml"
 WORLD_NAME = "subject2_a04_wall"
 BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A04/R03")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A04/R04")
 VIEWS_DIR = REVIEW_DIR / "wall_views"
 TZ_BJT = timezone(timedelta(hours=8))
 
@@ -250,7 +250,9 @@ def plot_profile_chart(rows: List[Dict], meta: Dict, out_png: Path) -> None:
     ax1.fill_between(xs, 0, htop, step="mid", color="#C0392B", alpha=0.55, label="Corridor Obstacle Height h_top (m)")
     ax1.axhline(2.0, color="#00BFFF", linestyle="--", linewidth=1.8, label="Reference Altitude z_ref = 2.0 m")
     ax1.axhline(meta["corridor_z_bounds_m"][1], color="#2C3E50", linestyle="-.", linewidth=1.8, label=f'Corridor Upper Bound = {meta["corridor_z_bounds_m"][1]:.1f} m')
-    ax1.annotate("W1: Climb-Over\n4.4m (Top Gap 5.6m)", xy=(48, 4.4), xytext=(42.5, 7.2), fontsize=8.5, fontweight="bold",
+    # 由本轮走廊上限计算 W1 余隙，与剖面 CSV 的口径一致。
+    w1_top_gap = meta["corridor_z_bounds_m"][1] - 4.4
+    ax1.annotate(f"W1: Climb-Over\n4.4m (Top Gap {w1_top_gap:.1f}m)", xy=(48, 4.4), xytext=(42.5, 7.2), fontsize=8.5, fontweight="bold",
                  bbox=dict(boxstyle="round,pad=0.25", fc="#D4EFDF", ec="#1E8449"), arrowprops=dict(arrowstyle="->", color="#1E8449"))
     ax1.annotate("W2: Over-Limit\n9.2m (Sidestep North!)", xy=(62.5, 9.2), xytext=(54.5, 10.0), fontsize=8.5, fontweight="bold",
                  bbox=dict(boxstyle="round,pad=0.25", fc="#FADBD8", ec="#C0392B"), arrowprops=dict(arrowstyle="->", color="#C0392B"))
@@ -316,7 +318,7 @@ def stage_processes(step, world):
 
 
 def verify_launcher(log_lines: List[str], step="a04", world=WORLD_NAME, gui=True, run_settle=1.0) -> Dict[str, Any]:
-    """实测 scripts/a02_launch_all.sh 的 y 触发 + SIGINT、q 退出、--duration 2 四种真实退出零残留。"""
+    """默认实测 scripts/a04_launch_all.sh，检查 y 触发及四种退出路径的进程残留。"""
     launcher = PROJECT_ROOT / "scripts" / f"{step}_launch_all.sh"
 
     def wait_for_service(proc):
@@ -468,7 +470,7 @@ def main() -> int:
     REVIEW_DIR.mkdir(parents=True, exist_ok=True)
     VIEWS_DIR.mkdir(parents=True, exist_ok=True)
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
-    log_lines = [f"Subject2 A04 R03 场景一（断墙/高墙/碎石路障）验收日志 | 时间: {now_bjt}"]
+    log_lines = [f"Subject2 A04 R04 场景一（断墙/高墙/碎石路障）验收日志 | 时间: {now_bjt}"]
 
     sdf_ok = subprocess.run(["ign", "sdf", "-k", str(WORLD_FILE)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout.strip() == "Valid."
     # 自动 XML 审查：严禁 <visual> 直接子元素出现 <scale>（必须置于 <geometry><mesh><scale> 内）

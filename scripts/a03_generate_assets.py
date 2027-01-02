@@ -35,7 +35,7 @@
      并显式分离【碰撞几何】与【相机遮挡几何】；
   4. 光照与曝光基准 world/lighting.yaml；
   5. Ignition Gazebo Fortress 6.18.0 实景样板世界 world/a03_asset_showcase.sdf
-     （含 4 台标定静态相机：俯视、断口钢筋近景、路缘道路近景、机载斜视）。
+     （含六路相机：俯视、断口、路缘、机载斜视、破损立面与屋顶）。
 
 坐标系与接地约束：
   - 世界局部坐标系：ENU（X 东、Y 北、Z 天，单位：米）；
@@ -47,6 +47,7 @@
 import csv
 import json
 import math
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -197,29 +198,15 @@ def generate_all_pbr_textures() -> Dict[str, Dict[str, str]]:
     paver = np.stack([p_lum * 1.04, p_lum * 0.98, p_lum * 0.92], axis=-1)
     register("sidewalk_paver", paver, np.clip(0.8 * (1 - mortar) + 0.2 * pv_n, 0, 1), np.clip(0.82 + 0.1 * pv_n, 0.6, 0.95), 5.0)
 
-    # 6. 风化混凝土：加入贯穿裂缝、剥落露砖与湿干粗糙度差。
+    # 6. 通用墙面仅保留板缝与雨痕；砖芯和剥落边界由独立实体构件承担。
     fac_n = tileable_fbm(size, [(6, 0.5), (18, 0.3), (48, 0.2)], RNG)
     rain_streak = gaussian_filter(RNG.random((size, size)).astype(np.float32), sigma=(22.0, 1.8), mode="wrap")
     rain_streak = (rain_streak - rain_streak.min()) / max(float(rain_streak.max() - rain_streak.min()), 1e-6)
     panel_seam = (((xx * 4.0) % 1.0 < 0.025) | ((yy * 3.0) % 1.0 < 0.025)).astype(np.float32) * 0.18
     f_val = np.clip(0.68 + 0.12 * fac_n - 0.14 * rain_streak - panel_seam, 0.28, 0.88)
-    # 裂缝与剥落共享高度场，让色差与法线的边缘相吻合。
-    tau = 2 * math.pi
-    crack_u = .59 + .038 * np.sin(tau * yy) + .018 * np.sin(5 * tau * yy)
-    fissure = np.exp(-((xx - crack_u) / .0045) ** 2)
-    patch = np.clip((1 - ((xx - .31) / .17) ** 2 - ((yy - .58) / .25) ** 2
-                     + .8 * (fac_n - .5)) * 4, 0, 1)
-    row = np.floor(12 * yy)
-    mortar_line = ((12 * yy % 1 < .11) | ((8 * xx + .5 * (row % 2)) % 1 < .10))
-    brick = np.stack([.49 + .20 * fac_n, .32 + .13 * fac_n, .25 + .10 * fac_n], axis=-1)
-    brick = np.where(mortar_line[..., None], .40 + .09 * fac_n[..., None], brick)
     facade = np.stack([f_val * 1.02, f_val * .98, f_val * .92], axis=-1)
-    facade = (1 - patch[..., None]) * facade + patch[..., None] * brick
-    facade *= 1 - .55 * fissure[..., None]
-    facade_height = np.clip(fac_n - panel_seam - .24 * patch - .27 * fissure
-                            - .18 * patch * mortar_line, 0, 1)
-    register("facade_concrete", facade, facade_height,
-             np.clip(.75 + .18 * rain_streak + .1 * patch, .5, .95), 3.6)
+    register("facade_concrete", facade, np.clip(fac_n - panel_seam, 0, 1),
+             np.clip(.75 + .18 * rain_streak, .5, .95), 3.6)
 
     # 7. 建筑玻璃窗（暗青蓝反射质感与铝框）
     glass_grad = 0.22 + 0.16 * (1.0 - yy) + 0.08 * np.sin(2.0 * math.pi * (xx * 2.0 + yy * 0.8))
@@ -746,6 +733,26 @@ def generate_all_meshes() -> Dict[str, Dict[str, float]]:
         ob_b = build_angular_rock(rads[0], rads[1], rads[2], RNG, seed_noise=0.30)
         stats[tag] = ob_b.write(MESH_DIR / f"{tag}.obj", f"AST12_{tag}")
 
+    # 独立屋顶残边沿长轴切出锯齿缺口，采用封闭断面和接地校零。
+    rim = build_fractured_slab_prism(3.0, .24, .54, np.random.default_rng(13),
+                                    jagged_amp=.055,
+                                    height_fn=lambda x: .28 + .15 * math.sin(x * 4) + .055 * x)
+    rim.ground_to_z0()
+    stats["damaged_parapet"] = rim.write(MESH_DIR / "damaged_parapet.obj", "DamagedParapet")
+    # 逐层起伏的局部砖芯以真实几何拼砌，外轮廓逐行破缺。
+    bricks = ObjBuilder()
+    for row, (left, right) in enumerate([(-1, 1), (-2, 2), (-3, 2), (-2, 1), (-1, 0)]):
+        for col in range(left, right + 1):
+            x = .23 * (col + .5 * (row % 2))
+            front = -.048 - .006 * ((col + row) % 3)
+            z = .063 + row * .135
+            bricks.add_tri((x - .106, front, z - .061), (x + .106, front, z - .061),
+                           (x + .094, front - .008, z + .060), 2)
+            bricks.add_tri((x - .106, front, z - .061), (x + .094, front - .008, z + .060),
+                           (x - .094, front, z + .060), 2)
+            bricks.add_box(x, -.019, z, .20, .060, .108, 2)
+    bricks.ground_to_z0()
+    stats["exposed_brickwork"] = bricks.write(MESH_DIR / "exposed_brickwork.obj", "ExposedBrickwork")
     return stats
 
 
@@ -772,11 +779,22 @@ def write_catalog_and_lighting(mesh_stats: Dict[str, Dict[str, float]], tex_mani
     rows.append(("AST-13", "building", "东向重损半塌楼与墙脚堆积",
                  "world/a03_asset_showcase.sdf#damaged_building_showcase",
                  "facade_concrete+fractured_concrete+rebar_rusted+rubble_aggregate",
-                 "A02 通用几何与 A03 原创 PBR", "CC0-equivalent", 14.316, 14.624, 11.5,
+                 "A02 通用几何与 A03 原创 PBR", "CC0-equivalent", 14.947, 14.340, 11.5,
                  "楼体基座 Z=0", "退台女儿墙、断板、窗洞及分级裙坡组合",
                  "分段实体与同源断裂三角网格",
                  "实体残核、分层表面与外露构件实际几何", 0.0,
                  "Z1/Z2/Z4 重损临街立面，装配上限 12 m"))
+    # 模块包络来自导出 OBJ；砖芯为保留原实体墙面碰撞的局部遮挡饰面。
+    for identifier, key, collision, occlusion in (
+        ("AST-14", "damaged_parapet", "同源闭合三角网格", "锯齿残边三角面"),
+        ("AST-15", "exposed_brickwork", "由宿主墙承担接触", "实体起伏砖芯表面"),
+    ):
+        dims = mesh_stats[key]
+        rows.append((identifier, "building", key, f"world/assets/meshes/{key}.obj",
+                     "fractured_concrete" if identifier == "AST-14" else "局部砖色",
+                     "A03 程序化原创", "CC0-equivalent", dims["lx"], dims["wy"], dims["hz"],
+                     "底面 Z=0", "错缝非方块 UV 三角网格", collision, occlusion,
+                     dims["min_z"], "半塌楼组合总高上限 12 m"))
     csv_path = ASSETS_DIR / "catalog.csv"
     with csv_path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -804,7 +822,7 @@ def write_catalog_and_lighting(mesh_stats: Dict[str, Dict[str, float]], tex_mani
             "intensity_note": "午后偏斜日光，能在地面清晰投射路缘石、门洞、断墙与车辆长短层次阴影",
         },
         "scene_environment": {
-            "ambient_rgb": [0.50, 0.51, 0.54],
+            "ambient_rgb": [0.55, 0.56, 0.59],
             "sky_background_rgb": [0.68, 0.79, 0.90],
             "shadows_enabled": True,
             "grid_visible_in_showcase": False,
@@ -897,10 +915,46 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
     # 在西侧路缘之后接入半塌楼，裙坡由墙脚逐渐向人行道降低。
     sample = {"id": "damaged_building_showcase", "x_min": -21.5, "x_max": -9,
               "y_min": -6, "y_max": 9, "height": 11.5, "collapse_side": "east",
-              "damage_grade": "重损半塌", "color": [.65, .62, .56]}
+              "damage_grade": "重损半塌", "color": [.65, .62, .56],
+              "apron_ground": .18, "occlusion_core_height_m": 8.7}
     damaged_building = damaged_building_sdf(
         sample, material_for=lambda pack: pbr_material_xml(
             tex_manifest, pack, .48 if pack in ("rebar_rusted", "window_glass") else .03))
+
+    # 将通用模型的残边换成可复用 OBJ，在后翼立面装一处独立砖芯。
+    model = ET.fromstring(damaged_building)
+    link = model.find("link")
+    for tag, name in (("visual", "broken_parapet_return"), ("collision", "broken_parapet_return_col")):
+        node = link.find(f"{tag}[@name='{name}']")
+        node.find("pose").text = "2.25 3.875 10.97 0 0 1.570796"
+        geometry = node.find("geometry")
+        geometry.clear()
+        mesh = ET.SubElement(geometry, "mesh")
+        ET.SubElement(mesh, "uri").text = mesh_uri("damaged_parapet.obj")
+        ET.SubElement(mesh, "scale").text = "1 1 1"
+    # 将坡脚贴在墙脚外部，避免相交于残核，并留在连续的铺装范围内。
+    for tag, name in (("visual", "fallen_apron"), ("collision", "fallen_apron_col")):
+        apron = link.find(f"{tag}[@name='{name}']")
+        apron.find("pose").text = "2.4 -7.01 .18 0 0 0"
+        apron.find("geometry/mesh/scale").text = "1.44 .40 .97"
+    # 细碎块落在裙坡前缘，八块都位于同一铺装标高且与坡脚主体分开。
+    for index in range(8):
+        for tag, suffix in (("visual", ""), ("collision", "_col")):
+            fragment = link.find(f"{tag}[@name='apron_fragment_{index}{suffix}']")
+            pose = fragment.find("pose")
+            coordinates = pose.text.split()
+            coordinates[1] = "-8.55"
+            pose.text = " ".join(coordinates)
+    brick = ET.SubElement(link, "visual", name="local_exposed_brick")
+    ET.SubElement(brick, "pose").text = "-3.35 -.0625 9.15 0 0 0"
+    mesh = ET.SubElement(ET.SubElement(brick, "geometry"), "mesh")
+    ET.SubElement(mesh, "uri").text = mesh_uri("exposed_brickwork.obj")
+    ET.SubElement(mesh, "scale").text = "1 1 1"
+    brick.append(ET.fromstring("<material><ambient>.47 .23 .14 1</ambient><diffuse>.54 .28 .17 1</diffuse></material>"))
+    for uri in model.findall(".//mesh/uri"):
+        if uri.text.startswith("assets/meshes/"):
+            uri.text = mesh_uri(Path(uri.text).name)
+    damaged_building = ET.tostring(model, encoding="unicode")
 
     sdf = f"""<?xml version="1.0" ?>
 <!--
@@ -929,7 +983,7 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
     </plugin>
 
     <scene>
-      <ambient>0.50 0.51 0.54 1.0</ambient>
+      <ambient>0.55 0.56 0.59 1.0</ambient>
       <background>0.68 0.79 0.90 1.0</background>
       <shadows>true</shadows>
       <grid>false</grid>
@@ -1051,18 +1105,22 @@ def build_a03_showcase_sdf(tex_manifest: Dict[str, Dict[str, str]]) -> str:
       <link name="p_link">
         <visual name="t1_tr"><pose>-7.1 -6.8 0.18 0 0 0.4</pose><geometry><mesh><uri>{mesh_uri('street_tree_trunk.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_bark", 0.02)}</visual>
         <visual name="t1_ca"><pose>-7.1 -6.8 0.18 0 0 0.4</pose><geometry><mesh><uri>{mesh_uri('street_tree_canopy.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_foliage", 0.02)}</visual>
-        <visual name="t2_tr"><pose>-7.1 4.2 0.18 0 0 1.7</pose><geometry><mesh><uri>{mesh_uri('street_tree_trunk.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_bark", 0.02)}</visual>
-        <visual name="t2_ca"><pose>-7.1 4.2 0.18 0 0 1.7</pose><geometry><mesh><uri>{mesh_uri('street_tree_canopy.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_foliage", 0.02)}</visual>
+        <visual name="t2_tr"><pose>-7.1 -2.25 0.18 0 0 1.7</pose><geometry><mesh><uri>{mesh_uri('street_tree_trunk.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_bark", 0.02)}</visual>
+        <visual name="t2_ca"><pose>-7.1 -2.25 0.18 0 0 1.7</pose><geometry><mesh><uri>{mesh_uri('street_tree_canopy.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "tree_foliage", 0.02)}</visual>
         <visual name="lamp1"><pose>-6.45 -1.4 0.18 0 0 0</pose><geometry><mesh><uri>{mesh_uri('street_lamp.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "curb_concrete", 0.60)}</visual>
         <visual name="lamp2"><pose>6.45 -6.5 0.18 0 0 3.14159</pose><geometry><mesh><uri>{mesh_uri('street_lamp.obj')}</uri></mesh></geometry>{pbr_material_xml(tex_manifest, "curb_concrete", 0.60)}</visual>
       </link>
     </model>
 
     <!-- 完整展示半塌楼和墙脚连续碎块裙坡 -->
+    <model name="building_setback_paving"><static>true</static><link name="paving">
+      <visual name="paving_top"><pose>-8.7 1.5 .09 0 0 0</pose><geometry><box><size>.9 15 .18</size></box></geometry>{pbr_material_xml(tex_manifest, "sidewalk_paver", 0.02)}</visual>
+      <collision name="paving_col"><pose>-8.7 1.5 .09 0 0 0</pose><geometry><box><size>.9 15 .18</size></box></geometry></collision>
+    </link></model>
     {damaged_building}
 
     <!-- 四路基础标定相机以及临街破口和受损屋顶见证相机 -->
-{cam_pose_block("cam_top_down", "/a03/cam/top_down", "0 -0.5 22.0 0 1.50 1.5708", 1.18)}
+{cam_pose_block("cam_top_down", "/a03/cam/top_down", "-0.6 -0.5 23.5 0 1.50 1.5708", 1.18)}
 {cam_pose_block("cam_closeup_fracture", "/a03/cam/closeup_fracture", "2.6 -3.8 2.1 0 0.18 2.08", 1.12)}
 {cam_pose_block("cam_closeup_curb_road", "/a03/cam/closeup_curb_road", "2.6 -8.8 1.65 0 0.08 0.96", 1.15)}
 {cam_pose_block("cam_airborne_oblique", "/a03/cam/airborne_oblique", "-11.0 -14.0 13.5 0 0.56 0.88", 1.18)}

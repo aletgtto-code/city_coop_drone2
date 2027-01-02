@@ -15,10 +15,11 @@
        倒角路缘石高度（0.18 m）实测 OBJ 网格几何 vs catalog 设计值相对误差；
   3. 真实 Ignition Gazebo Fortress Ogre2 三维相机渲染采图：
      - 使用 DISPLAY=:0 启动 world/a03_asset_showcase.sdf，推进仿真后通过 ROS 2
-       ros_gz_bridge 实时采集 6 个视角原图至 /home/a/city_coop_drone/review/subject2_review/A03/R02/materials/：
+       ros_gz_bridge 实时采集 6 个视角原图至 /home/a/city_coop_drone/review/subject2_review/A03/R03/materials/：
        top_down.png、closeup_fracture.png、closeup_curb_road.png、airborne_oblique.png；
      - 自动检验每张渲染图的曝光均值、过曝/欠曝比例、清晰度（Laplacian 方差）及缺失洋红贴图占比；
-  4. 合成米制尺度标定叠图 /home/a/city_coop_drone/review/subject2_review/A03/R02/scale_overlay.png；
+       另含 damage_facade 与 damage_roof，用于记录破损立面与屋顶。
+  4. 合成米制尺度标定叠图 /home/a/city_coop_drone/review/subject2_review/A03/R03/scale_overlay.png；
   5. 校验目录隔离与 scripts/a03_launch_all.sh 的 y 触发 + 三退出路径零残留。
 ================================================================================
 """
@@ -32,6 +33,7 @@ import signal
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -43,6 +45,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 from PIL import Image
+from scipy.spatial.transform import Rotation
 
 
 # ==================== 第一部分：常量与路径配置 ====================
@@ -56,7 +59,7 @@ BRIDGE_BIN = "/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge"
 # 从 SDF 和 OBJ 实测新增组合楼的高度、落地和包络。
 from a02_verify_layout import building_geometry
 
-REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A03/R02")
+REVIEW_DIR = Path("/home/a/city_coop_drone/review/subject2_review/A03/R03")
 MAT_DIR = REVIEW_DIR / "materials"
 TZ_BJT = timezone(timedelta(hours=8))
 
@@ -198,7 +201,36 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
     catalog_dimensions_ok = bool(np.allclose(dimensions, recorded, atol=.001, rtol=0))
     intact = all(name in bounds for name in ("retained_core_col", "tilted_roof_break_col",
                                              "anchored_rebar", "fallen_apron_col"))
-    assembly_ok = bool(6 <= top <= 12 and abs(ground) < 1e-6 and intact and catalog_dimensions_ok)
+    # 裙坡和八块碎石底面匹配 0.18 m 铺装；检查完整树冠包络与裙坡的水平间隔。
+    debris_names = ["fallen_apron", *(f"apron_fragment_{i}" for i in range(8))]
+    debris = [bounds[name] for name in debris_names]
+    debris_low = np.min([lo for lo, _ in debris], axis=0)
+    debris_high = np.max([hi for _, hi in debris], axis=0)
+    floor_z = .18
+    scene = ET.parse(WORLD_FILE)
+    props = scene.find(".//model[@name='streetscape_props']/link")
+    tree_vertices = []
+    for name in ("t2_tr", "t2_ca"):
+        visual = props.find(f"visual[@name='{name}']")
+        pose = np.fromstring(visual.findtext("pose"), sep=" ")
+        uri = Path(visual.findtext("geometry/mesh/uri").removeprefix("file://"))
+        points = np.array([line.split()[1:4] for line in uri.read_text().splitlines()
+                           if line.startswith("v ")], dtype=float)
+        tree_vertices.extend(Rotation.from_euler("xyz", pose[3:]).apply(points) + pose[:3])
+    tree_low = np.min(tree_vertices, axis=0)
+    tree_high = np.max(tree_vertices, axis=0)
+    tree_gap = float(np.maximum(tree_low[:2] - debris_high[:2], debris_low[:2] - tree_high[:2]).max())
+    equipment_gap = float(bounds["roof_equipment"][0][2] - bounds["rear_upper_wing"][1][2])
+    slab_gap = float(bounds["tilted_roof_break"][0][2] - bounds["retained_core"][1][2])
+    apron_error = float(max(abs(lo[2] - floor_z) for lo, _ in debris))
+    # 西侧铺装和退距地坪连成 -9.35 到 -6.125 m 的连续支撑带。
+    apron_supported = bool(-9.35 <= debris_low[0] and debris_high[0] <= -6.125
+                           and -6 <= debris_low[1] and debris_high[1] <= 9)
+    # 碎块全部位于坡脚临街侧，不被坡体埋没。
+    fragments_gap = float(min(lo[0] for lo, _ in debris[1:]) - debris[0][1][0])
+    assembly_ok = bool(6 <= top <= 12 and abs(ground) < 1e-6 and intact and catalog_dimensions_ok
+                       and apron_supported and fragments_gap > 0 and apron_error < 1e-6 and tree_gap > 0
+                       and abs(equipment_gap) < 1e-6 and 0 <= slab_gap < 1e-6)
     pitch = float(bounds["sill_course_1"][0][2] - bounds["sill_course_0"][0][2])
     scale_checks = []
     for name, design, measured in [
@@ -210,7 +242,7 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
         ("vehicle_width_m", 1.80, car_wid),
         ("vehicle_height_m", 1.50, car_h),
         ("damaged_building_height_m", 11.50, top),
-        ("damaged_building_storey_pitch_m", 2.00, pitch),
+        ("damaged_building_storey_pitch_m", 2.90, pitch),
     ]:
         rel_err = abs(measured - design) / design * 100.0
         scale_checks.append({
@@ -239,7 +271,11 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
         "flat_textures": flat_textures,
         "damage_assembly": {"height_m": float(top), "ground_m": float(ground),
                             "required_geometry_present": intact, "envelope_xyz_m": dimensions.tolist(),
-                            "catalog_dimensions_match": catalog_dimensions_ok, "passed": assembly_ok},
+                            "catalog_dimensions_match": catalog_dimensions_ok,
+                            "apron_debris_count": len(debris), "apron_max_ground_error_m": apron_error,
+                            "apron_supported": apron_supported, "apron_ground_m": floor_z,
+                            "tree_apron_gap_m": tree_gap, "fragment_apron_gap_m": fragments_gap, "equipment_seat_gap_m": equipment_gap,
+                            "slab_seat_gap_m": slab_gap, "floor_pitch_m": pitch, "passed": assembly_ok},
         "passed": passed,
     }, {"checks": scale_checks, "passed": scale_all_ok}
 
@@ -247,6 +283,9 @@ def verify_assets_and_scale(log_lines: List[str]) -> Tuple[Dict[str, Any], Dict[
 # ==================== 第三部分：Ignition Gazebo Ogre2 真实三维渲染采图 ====================
 def capture_gazebo_renders(log_lines: List[str]) -> Dict[str, Any]:
     """启动 Gazebo 样板世界并采集 6 视角真实渲染 RGB 帧至 证/materials/，核查曝光与缺失贴图。"""
+    # 亮度上下限从随场景版本冻结的 lighting.yaml 读入。
+    exposure = yaml.safe_load((PROJECT_ROOT / "world/lighting.yaml").read_text())["exposure_baseline"]
+    lum_min, lum_max = exposure["target_mean_luminance_0_255"]
     MAT_DIR.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.setdefault("DISPLAY", ":0")
@@ -337,7 +376,7 @@ print(json.dumps(got))
             # 缺失贴图检测（Ogre2 缺失材质常呈现高饱和洋红 R>200, G<40, B>200）
             magenta_ratio = float(((arr[:, :, 0] > 200) & (arr[:, :, 1] < 40) & (arr[:, :, 2] > 200)).mean())
             lap_var = float(cv2.Laplacian(gray.astype(np.uint8), cv2.CV_64F).var())
-            ok = (45.0 <= mean_lum <= 210.0) and (std_lum >= 12.0) and (magenta_ratio < 0.005) and (lap_var >= 20.0)
+            ok = (lum_min <= mean_lum <= lum_max) and (std_lum >= 12.0) and (magenta_ratio == 0.0) and (lap_var >= 20.0)
             if not ok:
                 all_ok = False
             stats["views"][name] = {
@@ -397,10 +436,13 @@ def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
     ax_tbl = fig.add_subplot(gs[:, 2])
     ax_tbl.axis("off")
     ax_tbl.set_title("Metric Scale Calibration (Target <= 5%)", fontsize=11.5, fontweight="bold", pad=10)
+    # 长字段以明确的计量名称替代内部键，给设计值和实际值留足列宽。
+    names = ["Road width", "Curb height", "Door width", "Door height", "Vehicle length",
+             "Vehicle width", "Vehicle height", "Building top", "Storey pitch"]
     table_rows = [["Item", "Design", "Measured", "Err %", "OK"]]
-    for sc in scale_info["checks"]:
+    for label, sc in zip(names, scale_info["checks"]):
         table_rows.append([
-            sc["metric"].replace("_m", ""),
+            label,
             f"{sc['design']:.2f} m",
             f"{sc['measured']:.3f} m",
             f"{sc['rel_error_pct']:.2f}%",
@@ -410,7 +452,7 @@ def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
         cellText=table_rows,
         loc="center",
         cellLoc="center",
-        colWidths=[0.34, 0.18, 0.21, 0.14, 0.13],
+        colWidths=[0.33, 0.18, 0.21, 0.15, 0.13],
     )
     tbl.auto_set_font_size(False)
     tbl.set_fontsize(8.3)
@@ -428,7 +470,7 @@ def build_scale_overlay(scale_info: Dict[str, Any], out_png: Path) -> None:
         "A03 Asset Compliance Summary:\n"
         "- Engine: Ignition Gazebo Fortress Ogre2\n"
         "- Textures: 13 PBR Packs (Albedo/Normal/Rough)\n"
-        "- Meshes: 21 UV+Normal Non-Box OBJ Assets\n"
+        "- Meshes: 23 UV+Normal Non-Box OBJ Assets\n"
         "- Collision vs Occlusion: Separated in catalog.csv\n"
         "- Grounding: All standalone assets min_z = 0.000 m",
         fontsize=8.8, ha="center", va="center",
@@ -581,7 +623,7 @@ def main() -> int:
     now_bjt = datetime.now(TZ_BJT).strftime("%Y-%m-%d %H:%M:%S %Z")
     log_lines = [
         "================================================================================",
-        f"Subject2 A03 R02 道路/建筑/灾损资产样板与实景渲染验收日志 | 时间: {now_bjt}",
+        f"Subject2 A03 R03 道路/建筑/灾损资产样板与实景渲染验收日志 | 时间: {now_bjt}",
         "================================================================================",
     ]
 

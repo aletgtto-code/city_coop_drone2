@@ -16,15 +16,15 @@ Gazebo 和已配置的 RViz2 双窗开启后，输入 `y` 回车运行。14 栋�
 
 ---
 
-## A03 R02 破损立面与半塌建筑样板
+## A03 R03 破损立面与半塌建筑样板
 
 ```bash
 cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh
 ```
 
-Gazebo 和预配置 RViz2 双窗开启后输入 `y`。新增半塌样板顶高 11.5 m，接地 0 m。21 个 OBJ、39 张 PBR 贴图、9 项米制参照通过本地核验，最大误差 4.444%。Ogre2 六路原图、尺度叠图和三退出记录归档到验收目录 A03/R02。
+Gazebo 和预配置 RViz2 双窗开启后输入 `y`。半塌样板顶高 11.5 m、层距 2.90 m，坡脚与八块碎石接地 0.18 m。23 个 OBJ、39 张 PBR 贴图、9 项米制参照通过本地核验，最大误差 4.444%。Ogre2 六路原图、尺度叠图和三退出记录归档到验收目录 A03/R03。
 
-更新 `world/a03_asset_showcase.sdf`、`world/assets/catalog.csv`、原位立面 OBJ 与三张立面贴图、A03 生成、启动及校验脚本和[方法说明](docs/methods/A03.md)。
+更新 `world/a03_asset_showcase.sdf`、`world/assets/catalog.csv`、独立残边与砖芯 OBJ、三张基础立面贴图、RViz2 立面相机与 A03 生成、启动及校验脚本和[方法说明](docs/methods/A03.md)。
 
 ---
 
@@ -137,7 +137,7 @@ cd /home/a/city_coop_drone/execute/subject2 && python3 scripts/a07_verify_sequen
 |---|---|---|---|
 | **A01** | R02 / `step-A01-R02` | 任务边界冻结、引擎选型、空引擎冷启动与零残留框架 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a01_launch_all.sh` |
 | **A02** | R03 待独立验收 | 160×120 m 灾损街区、道路坡面、路线划分、固定视锥 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a02_launch_all.sh` |
-| **A03** | R02 待独立验收 | 半塌楼样板、13 套 PBR、21 个 OBJ、六路 Ogre2 证据 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh` |
+| **A03** | R03 待独立验收 | 半塌楼样板、13 套 PBR、21 个 OBJ、六路 Ogre2 证据 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a03_launch_all.sh` |
 | **A04** | R02 / `step-A04-R02` | 场景一：断墙爬升/超高墙侧绕、钢筋锚固与墙后遮挡 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a04_launch_all.sh` |
 | **A05** | R01 / `step-A05-R01` | 场景二：悬空楼板正反例、双层交叠板与分块中空碰撞 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a05_launch_all.sh` |
 | **A06** | R01 / `step-A06-R01` | 场景三：连续平滑行人横穿/折返/车辆驶出与同初态对照 | `cd /home/a/city_coop_drone/execute/subject2 && bash scripts/a06_launch_all.sh` |

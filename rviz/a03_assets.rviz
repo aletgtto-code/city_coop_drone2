@@ -5,7 +5,7 @@
 #   预配置全窗口 RViz2 布局（搭配 use_sim_time:=true 启动）：
 #   1. 展开 Displays、Selection、Tool Properties、Views、Time 全部 5 个面板；
 #   2. 中央 3D 视口显示 ENU 网格、原点坐标轴及 A03 状态 HUD；
-#   3. 同时在左侧/嵌入式视图中直接打开 Gazebo 机载斜视与断口近景两路实时 RGB 图像面板，
+#   3. 同时在左侧/嵌入式视图中直接打开 Gazebo 机载斜视、断口近景与破损立面三路实时 RGB 图像面板，
 #      确保用户执行单条命令即可同时审看 Gazebo 三维场景与多视角机载实景画面。
 # ==============================================================================
 Panels:
@@ -17,6 +17,7 @@ Panels:
         - /Global Options1
         - /A03_Airborne_Cam1
         - /A03_Fracture_Closeup1
+        - /A03_Damaged_Facade1
       Splitter Ratio: 0.5
     Tree Height: 380
   - Class: rviz_common/Selection
@@ -84,6 +85,20 @@ Visualization Manager:
       Max Value: 1
       Median window: 5
       Min Value: 0
+      Name: A03_Damaged_Facade
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /a03/cam/damage_facade
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
       Name: A03_Fracture_Closeup
       Normalize Range: true
       Topic:
@@ -135,6 +150,8 @@ Visualization Manager:
       Yaw: 0.90
     Saved: ~
 Window Geometry:
+  A03_Damaged_Facade:
+    collapsed: false
   A03_Airborne_Cam:
     collapsed: false
   A03_Fracture_Closeup:

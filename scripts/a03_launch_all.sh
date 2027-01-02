@@ -7,7 +7,7 @@
 #   1. 默认以【暂停待命态】（不传 -r）启动 Ignition Gazebo Fortress Ogre2 渲染引擎，
 #      加载 world/a03_asset_showcase.sdf 展示全部带 PBR 材质的道路、立面与灾损资产样板；
 #   2. 直接拉起 /opt/ros/humble/lib/ros_gz_bridge/parameter_bridge 桥接 /clock 与
-#      机载斜视/断口近景两路实时 RGB 相机话题到 ROS 2；
+#      机载斜视/断口近景/破损立面三路实时 RGB 相机话题到 ROS 2；
 #   3. 以 use_sim_time:=true 打开预配置全窗口 RViz2（rviz/a03_assets.rviz），展开全部面板；
 #   4. 启动后保持暂停，在终端等待用户输入 y 并回车后才正式解除暂停开始仿真推流；
 #   5. 退出（q / Ctrl+C / SIGTERM / --duration）时递归清理全部子孙进程树，零残留。
@@ -127,6 +127,7 @@ setsid "${BRIDGE_BIN}" \
   "/world/${WORLD_NAME}/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock" \
   "/a03/cam/airborne_oblique@sensor_msgs/msg/Image[ignition.msgs.Image" \
   "/a03/cam/closeup_fracture@sensor_msgs/msg/Image[ignition.msgs.Image" \
+  "/a03/cam/damage_facade@sensor_msgs/msg/Image[ignition.msgs.Image" \
   --ros-args -r "/world/${WORLD_NAME}/clock:=/clock" \
   >/tmp/subject2_a03_bridge.log 2>&1 &
 PIDS+=("$!")
